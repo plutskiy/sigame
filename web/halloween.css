@@ -133,7 +133,13 @@ button:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 v
 .pcard.locked { opacity: .4; }
 .pcard.offline { filter: grayscale(1); opacity: .5; }
 
-/* ---------- Вопрос: цвет проходит по буквам (таймер чтения) ---------- */
+/* ---------- Вопрос: хэллоуинский шрифт, цвет проходит по буквам (таймер чтения) ---------- */
+.scene-text {
+  font-family: "Rubik Wet Paint", "Creepster", "Trebuchet MS", cursive;
+  font-weight: 400;
+  letter-spacing: 1px;
+  line-height: 1.35;
+}
 .rd span {
   color: var(--ink);
   animation: rd-sweep 140ms ease-out forwards;

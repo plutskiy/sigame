@@ -6,11 +6,9 @@
 <title>Своя игра — табло</title>
 <link rel="stylesheet" href="halloween.css">
 <style>
-  body { text-align: center; padding: 20px; box-sizing: border-box; }
-
-  /* После подключения на экране только табло и ряд игроков, на всю высоту. */
-  body.joined { height: 100vh; height: 100dvh; padding: 12px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
-  body.joined h1, body.joined #join { display: none; }
+  /* На экране только табло (или лобби) и ряд игроков, на всю высоту. */
+  body { text-align: center; box-sizing: border-box; height: 100vh; height: 100dvh; padding: 12px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+  #err:empty { display: none; }
   #stage { flex: 1; min-height: 0; display: flex; align-items: stretch; justify-content: center; }
   #stage .board { height: 100%; }
   .board-theme { font-size: clamp(14px, 2.4vw, 40px); }
@@ -18,7 +16,16 @@
 
   .question { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 0 clamp(8px, 6vw, 120px); }
   .question-price { font-family: "Creepster", cursive; font-size: clamp(22px, 3vw, 44px); color: var(--muted); }
-  .scene-text { font-size: clamp(24px, 4vw, 64px); line-height: 1.25; max-width: 1400px; }
+  .scene-text { font-size: clamp(24px, 4vw, 64px); max-width: 1400px; }
+  /* Лобби: название, куда заходить и QR-код для телефонов. */
+  .lobby { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+  .lobby h1 { font-size: clamp(48px, 8vw, 120px); margin: 0; }
+  .lobby-join { display: flex; align-items: center; gap: 24px; justify-content: center; flex-wrap: wrap; }
+  .lobby-qr { background: #fff; padding: 10px; border-radius: 12px; line-height: 0; box-shadow: 0 0 30px rgba(255,117,24,.45); }
+  .lobby-qr img { width: clamp(120px, 22vh, 240px); height: auto; image-rendering: pixelated; }
+  .lobby-url { font-size: clamp(18px, 2.4vw, 34px); color: var(--ink); text-align: left; }
+  .lobby-url b { color: var(--orange); display: block; font-size: 1.15em; word-break: break-all; }
+  .lobby-wait { font-family: "Rubik Wet Paint", cursive; color: var(--muted); font-size: clamp(20px, 2.6vw, 36px); }
   img.scene, video.scene { max-width: 90%; max-height: 50vh; border: 3px solid var(--orange-deep); border-radius: 12px; box-shadow: 0 0 24px rgba(255,117,24,.35); }
 
   /* Нижняя строка с игроками; по бокам оставляем место зомби и вампиру. */
@@ -36,13 +43,7 @@
 </style>
 </head>
 <body>
-  <h1>🎃 Своя игра 🎃</h1>
-  <div id="join" class="form">
-    <input id="code" placeholder="Код игры" autocomplete="off" autocapitalize="characters">
-    <button onclick="joinDisplay()">Подключить табло</button>
-  </div>
   <div id="err"></div>
-
   <div id="stage"></div>
   <div class="players" id="players"></div>
 
@@ -51,31 +52,53 @@
   <script>
     let ws;
     let shownKey = null; // какой вопрос (или табло) сейчас нарисован
+    let retryTimer = null;
 
-    function joinDisplay(code) {
-      code = code || document.getElementById("code").value.trim();
-      if (!code) return;
-      if (ws) ws.close();
-      ws = connectGame({ onState, onError, onOpen: (api) => api.join(code, "display", "") });
+    // Кода игры нет: табло подключается к текущей игре, как только ведущий
+    // её создаст, и само ждёт, если её ещё нет.
+    function connect() {
+      ws = connectGame({ onState, onError, onOpen: (api) => api.join("", "display", "") });
     }
 
     function onError(msg) {
-      document.getElementById("err").textContent = msg;
-      if (msg === "game not found") {
-        // Игры больше нет (сервер перезапускали) — возвращаемся к форме.
-        savedGame.clear("display");
-        if (ws) ws.close();
-        document.body.classList.remove("joined");
+      if (msg === NO_GAME || msg === "game not found") {
+        shownKey = null;
+        document.getElementById("stage").innerHTML = lobbyHtml(null);
+        document.getElementById("players").innerHTML = "";
+        clearTimeout(retryTimer);
+        retryTimer = setTimeout(() => ws.join("", "display", ""), 2000);
+        return;
       }
+      document.getElementById("err").textContent = msg;
     }
 
     function onState(g) {
-      savedGame.set("display", { code: g.code });
       document.getElementById("err").textContent = "";
-      document.body.classList.add("joined");
       renderStage(g);
       document.getElementById("players").innerHTML = playersHtml(g);
     }
+
+    // Лобби: g === null — игры ещё нет, ждём ведущего.
+    function lobbyHtml(g) {
+      let wait = "Ждём ведущего…";
+      if (g && g.state === "lobby") wait = g.players && g.players.length ? "Ждём старта…" : "Заходите!";
+      if (g && g.state === "finished") wait = "Игра окончена";
+      return `<div class="lobby">
+        <h1>🎃 Своя игра 🎃</h1>
+        <div class="lobby-join">${joinBlock}</div>
+        <div class="lobby-wait">${wait}</div>
+      </div>`;
+    }
+
+    // Адрес страницы игрока в локальной сети и QR-код к нему (QR рисует сервер).
+    let joinBlock = "";
+    fetch("/join-info").then(r => r.json()).then(info => {
+      const url = info.urls[0];
+      joinBlock = `<div class="lobby-qr"><img src="/join-qr.png" alt="QR-код для входа"></div>
+        <div class="lobby-url">Игроки, заходите с телефона:<b>${escapeHtml(url)}</b></div>`;
+      const lobby = document.querySelector(".lobby-join");
+      if (lobby) lobby.innerHTML = joinBlock;
+    }).catch(() => {});
 
     function renderStage(g) {
       const el = document.getElementById("stage");
@@ -95,14 +118,11 @@
       }
       shownKey = null;
       el.classList.remove("paused");
-      el.innerHTML = g.round ? boardHtml(g, false) : "";
+      el.innerHTML = g.round ? boardHtml(g, false) : lobbyHtml(g);
     }
 
-    document.getElementById("code").addEventListener("keydown", e => { if (e.key === "Enter") joinDisplay(); });
-
-    // После перезагрузки страницы подключаемся к той же игре.
-    const saved = savedGame.get("display");
-    if (saved && saved.code) joinDisplay(saved.code);
+    document.getElementById("stage").innerHTML = lobbyHtml(null);
+    connect();
   </script>
 </body>
 </html>

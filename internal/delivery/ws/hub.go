@@ -70,7 +70,8 @@ func (h *Hub) HasPlayerConnection(gameID, playerID string) bool {
 }
 
 // Broadcast строит и отправляет персональный снимок игры g каждому
-// клиенту, подключённому к этой игре.
+// клиенту, подключённому к этой игре. Снимки строятся под блокировкой
+// usecase (games.Read), а отправляются уже после неё.
 func (h *Hub) Broadcast(g *domain.Game) {
 	h.mu.Lock()
 	clients := make([]*Client, 0, len(h.clients[g.ID]))
@@ -79,15 +80,29 @@ func (h *Hub) Broadcast(g *domain.Game) {
 	}
 	h.mu.Unlock()
 
-	for _, c := range clients {
-		view := BuildView(g, c.role, c.playerID)
-		data, err := json.Marshal(stateMsg{Type: "state", Game: view})
-		if err != nil {
-			log.Printf("marshal state for client: %v", err)
+	payloads := make([][]byte, len(clients))
+	err := h.games.Read(g.ID, func(g *domain.Game) {
+		for i, c := range clients {
+			view := BuildView(g, c.role, c.playerID)
+			data, err := json.Marshal(stateMsg{Type: "state", Game: view})
+			if err != nil {
+				log.Printf("marshal state for client: %v", err)
+				continue
+			}
+			payloads[i] = data
+		}
+	})
+	if err != nil {
+		log.Printf("broadcast: %v", err)
+		return
+	}
+
+	for i, c := range clients {
+		if payloads[i] == nil {
 			continue
 		}
 		select {
-		case c.send <- data:
+		case c.send <- payloads[i]:
 		default:
 			log.Printf("client send buffer full, dropping state update")
 		}

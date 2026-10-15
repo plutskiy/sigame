@@ -18,6 +18,9 @@ var (
 	ErrHostAsPlayer = errors.New("ведущий не может войти в свою игру игроком")
 	ErrEmptyName    = errors.New("введи имя")
 	ErrNoSession    = errors.New("нет сессии: включи cookies в браузере")
+	// ErrNoGame — к «текущей игре» (пустой код) подключаются раньше, чем
+	// ведущий её создал. Клиенты по этому тексту ждут и пробуют снова.
+	ErrNoGame = errors.New("ведущий ещё не создал игру")
 )
 
 // MaxNameLength — максимальная длина имени игрока в символах.
@@ -33,6 +36,8 @@ type GameUseCase interface {
 	CreateGame(packID, sessionID string) (*domain.Game, error)
 	// JoinGame подключает ведущего, игрока или табло. Игрок с той же сессией
 	// не создаётся заново — возвращается уже существующий (переподключение).
+	// Пустой code — текущая (последняя созданная) игра: при локальной игре
+	// код не нужен, все сразу попадают в лобби.
 	JoinGame(code string, role domain.Role, playerName, sessionID string) (*domain.Player, *domain.Game, error)
 	// Disconnect помечает игрока отключённым (закрыл вкладку, пропала сеть).
 	Disconnect(gameID, playerID string) (*domain.Game, error)
@@ -43,14 +48,18 @@ type GameUseCase interface {
 	SelectQuestion(gameID string, ref domain.QuestionRef) (*domain.Game, error)
 	Buzz(gameID, playerID string) (*domain.Game, error)
 	Judge(gameID string, correct bool) (*domain.Game, error)
+	// Read вызывает fn с игрой под тем же мьютексом, под которым её меняют
+	// остальные методы: так снимки для рассылки не читают игру посреди изменения.
+	Read(gameID string, fn func(g *domain.Game)) error
 }
 
 type gameUseCase struct {
 	packs repository.PackRepository
 
-	mu    sync.Mutex
-	games map[string]*domain.Game // gameID -> Game
-	codes map[string]string       // code -> gameID
+	mu      sync.Mutex
+	games   map[string]*domain.Game // gameID -> Game
+	codes   map[string]string       // code -> gameID
+	current string                  // ID последней созданной игры
 }
 
 func NewGameUseCase(packs repository.PackRepository) GameUseCase {
@@ -82,6 +91,7 @@ func (u *gameUseCase) CreateGame(packID, sessionID string) (*domain.Game, error)
 
 	u.games[id] = g
 	u.codes[code] = id
+	u.current = id
 
 	return g, nil
 }
@@ -166,6 +176,18 @@ func (u *gameUseCase) SetAvatar(sessionID, avatarURL string) []*domain.Game {
 		}
 	}
 	return changed
+}
+
+func (u *gameUseCase) Read(gameID string, fn func(g *domain.Game)) error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	g, err := u.findByIDLocked(gameID)
+	if err != nil {
+		return err
+	}
+	fn(g)
+	return nil
 }
 
 // normalizeName обрезает пробелы и слишком длинные имена.
@@ -317,6 +339,12 @@ func (u *gameUseCase) findByIDLocked(gameID string) (*domain.Game, error) {
 }
 
 func (u *gameUseCase) findByCodeLocked(code string) (*domain.Game, error) {
+	if code == "" {
+		if u.current == "" {
+			return nil, ErrNoGame
+		}
+		return u.findByIDLocked(u.current)
+	}
 	id, ok := u.codes[code]
 	if !ok {
 		return nil, ErrNotFound

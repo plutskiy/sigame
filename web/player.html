@@ -45,6 +45,7 @@
   .avatar-pick { display: flex; align-items: center; gap: 12px; justify-content: center; cursor: pointer; color: var(--muted); font-size: 16px; }
   .avatar-pick .pcard-avatar { width: 64px; height: 64px; font-size: 32px; flex: 0 0 auto; }
   .avatar-pick input { display: none; }
+  #err.waiting { color: var(--orange); font-size: 20px; margin-top: 8px; }
   .me { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
   .me .pcard-avatar { width: 56px; height: 56px; font-size: 28px; cursor: pointer; }
   .me .score { margin-top: 0; }
@@ -54,7 +55,6 @@
 <body>
   <h1>Игрок</h1>
   <div id="join" class="form">
-    <input id="code" placeholder="Код игры" autocomplete="off" inputmode="numeric" enterkeyhint="next">
     <input id="name" placeholder="Твоё имя" autocomplete="nickname" maxlength="24" enterkeyhint="go">
     <label class="avatar-pick">
       <span id="joinAvatar"></span>
@@ -90,25 +90,32 @@
     let readyTimer = null;
     let myAvatar = "";  // URL загруженной аватарки (до входа в игру)
 
+    let retryTimer = null;
+
+    // Кода игры нет: игрок входит в текущую игру. Если ведущий её ещё не
+    // создал — ждём и пробуем снова.
     function joinGame(saved) {
-      const code = saved ? saved.code : document.getElementById("code").value.trim();
       const name = saved ? saved.name : document.getElementById("name").value.trim();
-      if (!code || !name) { onError("Введи код игры и имя"); return; }
+      if (!name) { onError("Введи имя"); return; }
       if (ws) ws.close();
       // Сервер узнаёт телефон по сессионной cookie: при перезагрузке или
       // обрыве связи вернётся тот же игрок, а не появится новый.
-      ws = connectGame({ onState, onError, onOpen: (api) => api.join(code, "player", name) });
-      savedGame.set("player", { code, name });
+      ws = connectGame({ onState, onError, onOpen: (api) => api.join("", "player", name) });
+      savedGame.set("player", { name });
     }
 
     function onError(msg) {
-      document.getElementById("err").textContent = msg;
-      if (msg === "game not found") {
-        // Игры больше нет (закончилась или сервер перезапускали) — к форме входа.
-        savedGame.clear("player");
-        if (ws) ws.close();
+      if (msg === NO_GAME || msg === "game not found") {
+        document.getElementById("err").textContent = "Ждём ведущего… 🦇";
+        document.getElementById("err").classList.add("waiting");
         document.body.classList.remove("joined");
+        const saved = savedGame.get("player");
+        clearTimeout(retryTimer);
+        if (saved && saved.name) retryTimer = setTimeout(() => ws.join("", "player", saved.name), 2000);
+        return;
       }
+      document.getElementById("err").classList.remove("waiting");
+      document.getElementById("err").textContent = msg;
     }
 
     function onState(g) {
@@ -205,14 +212,12 @@
     document.getElementById("myAvatar").addEventListener("click", () => fileInput.click());
     document.getElementById("name").addEventListener("input", renderJoinAvatar);
 
-    document.getElementById("code").addEventListener("keydown", e => { if (e.key === "Enter") document.getElementById("name").focus(); });
     document.getElementById("name").addEventListener("keydown", e => { if (e.key === "Enter") joinGame(); });
 
     renderJoinAvatar();
     // После перезагрузки страницы сразу возвращаемся в игру.
     const saved = savedGame.get("player");
-    if (saved && saved.code && saved.name) {
-      document.getElementById("code").value = saved.code;
+    if (saved && saved.name) {
       document.getElementById("name").value = saved.name;
       renderJoinAvatar();
       joinGame(saved);

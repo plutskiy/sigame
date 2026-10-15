@@ -114,3 +114,25 @@ func TestSetAvatar_UpdatesPlayersOfSession(t *testing.T) {
 		t.Errorf("host must not get an avatar, changed = %v", got)
 	}
 }
+
+func TestJoinGame_EmptyCodeJoinsCurrentGame(t *testing.T) {
+	u := NewGameUseCase(repository.NewFilePackRepository("../pack/example"))
+
+	if _, _, err := u.JoinGame("", domain.RolePlayer, "Петя", "phone"); err != ErrNoGame {
+		t.Fatalf("before any game: err = %v, want ErrNoGame", err)
+	}
+
+	first, _ := u.CreateGame("halloween", "host-session")
+	second, _ := u.CreateGame("halloween", "host-session")
+
+	_, g, err := u.JoinGame("", domain.RolePlayer, "Петя", "phone")
+	if err != nil {
+		t.Fatalf("JoinGame(\"\") error = %v", err)
+	}
+	if g != second || g == first {
+		t.Errorf("joined game %s, want the latest one %s", g.ID, second.ID)
+	}
+	if _, g, err := u.JoinGame("", domain.RoleHost, "", "host-session"); err != nil || g != second {
+		t.Errorf("host rejoin without code: g=%v err=%v", g, err)
+	}
+}
