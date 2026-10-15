@@ -1,6 +1,8 @@
 package ws
 
 import (
+	"sort"
+
 	"sigame/internal/domain"
 	"sigame/internal/pack"
 )
@@ -91,6 +93,14 @@ func BuildView(g *domain.Game, role domain.Role, playerID string) GameView {
 			LockedOut: g.LockedOut[id],
 		})
 	}
+	// Players — map, порядок обхода случайный; сортируем, чтобы карточки
+	// игроков на табло не перескакивали при каждом обновлении.
+	sort.Slice(v.Players, func(i, j int) bool {
+		if v.Players[i].Name != v.Players[j].Name {
+			return v.Players[i].Name < v.Players[j].Name
+		}
+		return v.Players[i].ID < v.Players[j].ID
+	})
 
 	return v
 }

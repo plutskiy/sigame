@@ -2,46 +2,73 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Своя игра — игрок</title>
 <link rel="stylesheet" href="halloween.css">
 <style>
-  body { text-align: center; padding: 20px 20px 140px; }
-  input { font-size: 20px; padding: 10px; margin: 6px; width: 80%; max-width: 300px; }
-  button.join { font-size: 20px; padding: 10px 28px; margin-top: 6px; }
+  body {
+    text-align: center; box-sizing: border-box;
+    padding: max(16px, env(safe-area-inset-top)) 16px max(120px, env(safe-area-inset-bottom));
+    min-height: 100vh; min-height: 100dvh;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  #join { width: 100%; max-width: 420px; }
+  body.joined #join { display: none; }
+  body:not(.joined) #game { display: none; }
+  #game { width: 100%; flex: 1; display: flex; flex-direction: column; align-items: center; }
+
+  .score { font-size: 28px; margin-top: 8px; color: var(--orange); font-weight: 700; }
+
   #buzz {
-    width: 90vw; height: 50vh; max-width: 500px;
-    font-family: "Rubik Wet Paint", cursive; font-size: 52px;
+    width: min(90vw, 440px); height: min(52vh, 440px); margin-top: 24px;
+    font-family: "Rubik Wet Paint", cursive; font-size: clamp(36px, 11vw, 56px);
     border-radius: 42% 42% 38% 38% / 48% 48% 34% 34%;
     background:
       repeating-linear-gradient(90deg, rgba(0,0,0,0) 0 18%, rgba(122,42,6,.35) 18% 20%),
       radial-gradient(circle at 50% 35%, #ffa04a 0%, var(--orange) 45%, var(--orange-deep) 100%);
     color: var(--on-orange);
     box-shadow: 0 8px 0 #7a2a06, 0 0 40px rgba(255,117,24,.5);
-    margin-top: 30px;
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none;
   }
   #buzz:disabled { background: repeating-linear-gradient(90deg, rgba(0,0,0,0) 0 18%, rgba(0,0,0,.3) 18% 20%), #2a1d14; color: #6b5848; box-shadow: 0 8px 0 #140d08; cursor: default; }
+  /* 1,5 с после показа вопроса: кнопка «наливается» снизу вверх и только потом загорается. */
+  #buzz.arming:disabled {
+    background:
+      linear-gradient(var(--orange-deep), var(--orange-deep)) bottom / 100% 0% no-repeat,
+      #2a1d14;
+    animation: arm var(--arm-ms, 1500ms) linear forwards;
+  }
+  @keyframes arm { to { background-size: 100% 100%, auto; } }
   #buzz.answering { background: repeating-linear-gradient(90deg, rgba(0,0,0,0) 0 18%, rgba(30,70,10,.35) 18% 20%), var(--slime); color: var(--on-orange); box-shadow: 0 8px 0 #4f8a22, 0 0 40px var(--slime); }
-  .score { font-size: 28px; margin-top: 20px; color: var(--orange); }
 </style>
 </head>
 <body>
   <h1>Игрок</h1>
-  <div id="join">
-    <input id="code" placeholder="Код игры">
-    <input id="name" placeholder="Твоё имя">
-    <br>
+  <div id="join" class="form">
+    <input id="code" placeholder="Код игры" autocomplete="off" autocapitalize="characters" enterkeyhint="next">
+    <input id="name" placeholder="Твоё имя" autocomplete="nickname" enterkeyhint="go">
     <button class="join" onclick="joinGame()">Войти</button>
   </div>
 
   <div id="err"></div>
-  <div class="score" id="score"></div>
-  <button id="buzz" onclick="ws.buzz()" disabled>Ответить</button>
+  <div id="game">
+    <div class="score" id="score"></div>
+    <button id="buzz" onclick="ws.buzz()" disabled>Ответить</button>
+  </div>
 
   <script src="halloween.js"></script>
   <script src="ws.js"></script>
   <script>
+    // Задержка перед тем, как кнопка «Ответить» загорается после показа вопроса.
+    // Не зависит от анимации чтения текста на табло.
+    const BUZZ_DELAY_MS = 1500;
+
     let ws;
     let myId = null;
+    let lastGame = null;
+    let qKey = "";      // вопрос, для которого отсчитана задержка
+    let readyAt = 0;    // когда можно жать кнопку (Date.now())
+    let readyTimer = null;
 
     function joinGame() {
       const code = document.getElementById("code").value.trim();
@@ -55,16 +82,47 @@
     }
 
     function onState(g) {
+      lastGame = g;
+      document.body.classList.add("joined");
+      document.getElementById("err").textContent = "";
       myId = g.yourPlayerId;
+
+      // Новый вопрос — запускаем отсчёт заново. Повторные состояния того же
+      // вопроса (кто-то ответил неверно) задержку не перезапускают.
+      const key = questionKey(g);
+      if (key !== qKey) {
+        qKey = key;
+        readyAt = key ? Date.now() + BUZZ_DELAY_MS : 0;
+      }
+      updateBuzz();
+    }
+
+    function updateBuzz() {
+      const g = lastGame;
       const me = g.players.find(p => p.id === myId);
       document.getElementById("score").textContent = me ? `${me.name}: ${me.score}` : "";
 
       const btn = document.getElementById("buzz");
-      const lockedOut = me && me.lockedOut;
-      const canBuzz = g.state === "question_shown" && !lockedOut;
-      btn.disabled = !canBuzz;
+      const allowed = g.state === "question_shown" && !(me && me.lockedOut);
+      const wait = readyAt - Date.now();
+
+      clearTimeout(readyTimer);
+      if (allowed && wait > 0) {
+        btn.disabled = true;
+        if (!btn.classList.contains("arming")) {
+          btn.style.setProperty("--arm-ms", wait + "ms");
+          btn.classList.add("arming");
+        }
+        readyTimer = setTimeout(updateBuzz, wait);
+      } else {
+        btn.classList.remove("arming");
+        btn.disabled = !allowed;
+      }
       btn.classList.toggle("answering", g.answeringPlayerId === myId);
     }
+
+    document.getElementById("code").addEventListener("keydown", e => { if (e.key === "Enter") document.getElementById("name").focus(); });
+    document.getElementById("name").addEventListener("keydown", e => { if (e.key === "Enter") joinGame(); });
   </script>
 </body>
 </html>

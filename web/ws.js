@@ -48,3 +48,62 @@ function escapeHtml(s) {
   div.textContent = s;
   return div.innerHTML;
 }
+
+// ---------- Общая отрисовка для табло и ведущего ----------
+
+// Скорость «чтения» вопроса: столько миллисекунд на один символ.
+// Длительность анимации = длина текста × READ_MS_PER_CHAR.
+const READ_MS_PER_CHAR = 60;
+
+// Ключ текущего вопроса: меняется только когда открыли другой вопрос,
+// поэтому по нему понятно, надо ли перезапускать анимацию и задержку кнопки.
+function questionKey(g) {
+  const c = g.current;
+  return c ? `${c.round}:${c.theme}:${c.question}` : "";
+}
+
+// Табло: строка на тему — название слева, цены справа (как в оригинальной «Своей игре»).
+// clickable — для ведущего: клик по цене открывает вопрос.
+function boardHtml(g, clickable) {
+  const themes = g.round.themes;
+  const cols = Math.max(1, ...themes.map(t => t.questions.length));
+  let html = `<div class="board${clickable ? " board-click" : ""}" style="--cols:${cols};--rows:${themes.length}">`;
+  themes.forEach((t, ti) => {
+    html += `<div class="board-theme">${escapeHtml(t.name)}</div>`;
+    for (let qi = 0; qi < cols; qi++) {
+      const q = t.questions[qi];
+      if (!q || q.asked) { html += `<div class="board-cell asked"></div>`; continue; }
+      const pick = clickable ? ` role="button" tabindex="0" onclick="ws.selectQuestion(${g.currentRound},${ti},${qi})"` : "";
+      html += `<div class="board-cell"${pick}>${q.price}</div>`;
+    }
+  });
+  return html + "</div>";
+}
+
+// Нижний ряд карточек игроков.
+function playersHtml(g) {
+  return (g.players || []).map(p => {
+    let cls = "pcard";
+    if (p.id === g.answeringPlayerId) cls += " answering";
+    if (p.lockedOut) cls += " locked";
+    if (!p.connected) cls += " offline";
+    const initial = escapeHtml(Array.from(p.name || "?")[0].toUpperCase());
+    return `<div class="${cls}">
+      <div class="pcard-avatar">${initial}</div>
+      <div class="pcard-name">${escapeHtml(p.name)}</div>
+      <div class="pcard-score${p.score < 0 ? " neg" : ""}">${p.score}</div>
+    </div>`;
+  }).join("");
+}
+
+// Сцены вопроса; текстовые сцены разбиты на буквы, и цвет проходит по ним
+// с шагом READ_MS_PER_CHAR. Несколько текстовых сцен читаются одна за другой.
+function readingScenesHtml(scenes) {
+  let offset = 0;
+  return scenes.map(s => {
+    if (s.type !== "text") return sceneHtml(s);
+    const letters = Array.from(s.content).map(ch =>
+      `<span style="--i:${offset++}">${escapeHtml(ch)}</span>`).join("");
+    return `<div class="scene scene-text rd" style="--step:${READ_MS_PER_CHAR}ms">${letters}</div>`;
+  }).join("");
+}

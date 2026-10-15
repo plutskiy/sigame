@@ -68,16 +68,81 @@ button:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 v
   text-shadow: 0 0 10px rgba(255, 117, 24, 0.6);
 }
 
-table { border-collapse: collapse; }
-td { border-color: var(--line) !important; }
-td b { color: var(--orange); }
-
-.player { background: var(--surface); border-color: var(--line) !important; }
-.player.answering {
-  border-color: var(--slime) !important;
-  box-shadow: 0 0 14px var(--slime);
-  color: var(--slime);
+/* ---------- Табло: темы строками, цены справа ---------- */
+.board {
+  display: grid;
+  grid-template-columns: minmax(0, 2.4fr) repeat(var(--cols), minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 4px;
+  width: 100%;
 }
+.board-theme, .board-cell {
+  display: flex; align-items: center; justify-content: center;
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.board-theme { color: var(--ink); font-weight: 700; justify-content: center; }
+.board-cell {
+  font-family: "Creepster", "Rubik Wet Paint", cursive;
+  color: var(--orange);
+  letter-spacing: 1px;
+  background: linear-gradient(180deg, #2a1608 0%, #1a0e06 100%);
+  text-shadow: 0 0 10px rgba(255, 117, 24, 0.45);
+}
+.board-cell.asked { background: var(--asked); border-color: #22160d; box-shadow: none; }
+.board-click .board-cell:not(.asked) { cursor: pointer; transition: background .15s, transform .15s; }
+.board-click .board-cell:not(.asked):hover,
+.board-click .board-cell:not(.asked):focus-visible {
+  background: var(--surface-hover); outline: 2px solid var(--orange); transform: scale(1.03);
+}
+
+/* ---------- Карточки игроков (нижний ряд) ---------- */
+.players { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+.pcard {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  width: 150px; padding: 10px 8px 8px;
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  transition: background .2s, border-color .2s, box-shadow .2s;
+}
+.pcard-avatar {
+  width: 56px; height: 56px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-family: "Rubik Wet Paint", cursive; font-size: 30px;
+  color: var(--on-orange);
+  background: radial-gradient(circle at 40% 35%, #ffa04a, var(--orange) 55%, var(--orange-deep));
+  box-shadow: 0 0 10px rgba(255, 117, 24, .35);
+}
+.pcard-name { font-weight: 700; font-size: 18px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pcard-score {
+  width: 100%; text-align: center; font-weight: 700; font-size: 20px;
+  background: #000; border-radius: 4px; padding: 2px 0; color: var(--ink);
+}
+.pcard-score.neg { color: var(--blood); }
+.pcard.answering { background: #1f3a10; border-color: var(--slime); box-shadow: 0 0 18px var(--slime); }
+.pcard.answering .pcard-name { color: var(--slime); }
+.pcard.locked { opacity: .4; }
+.pcard.offline { filter: grayscale(1); opacity: .5; }
+
+/* ---------- Вопрос: цвет проходит по буквам (таймер чтения) ---------- */
+.rd span {
+  color: var(--ink);
+  animation: rd-sweep 140ms ease-out forwards;
+  animation-delay: calc(var(--i) * var(--step));
+}
+@keyframes rd-sweep { to { color: var(--orange); text-shadow: 0 0 12px rgba(255, 117, 24, .6); } }
+.paused .rd span { animation-play-state: paused; }
+
+/* ---------- Формы ---------- */
+.form { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; }
+.form input, .form button { font-size: 18px; padding: 12px 16px; margin: 0; }
+.form input { flex: 1 1 220px; min-width: 0; max-width: 360px; }
 
 #err { color: var(--blood); }
 
@@ -123,7 +188,15 @@ td b { color: var(--orange); }
   .hw-zombie, .hw-vampire { width: 110px; opacity: 0.85; }
   .hw-bat { width: 40px; }
   .hw-spider { width: 30px; }
-  h1 { font-size: 44px; }
+  h1 { font-size: 40px; }
+  .form { flex-direction: column; align-items: stretch; }
+  .form input, .form button { flex: 0 0 auto; max-width: none; width: 100%; box-sizing: border-box; font-size: 18px; }
+  .pcard { width: 104px; padding: 6px; gap: 4px; }
+  .pcard-avatar { width: 38px; height: 38px; font-size: 20px; }
+  .pcard-name { font-size: 14px; }
+  .pcard-score { font-size: 16px; }
+  .board { gap: 3px; }
+  .board-theme, .board-cell { padding: 4px; border-radius: 4px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

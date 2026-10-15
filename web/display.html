@@ -2,83 +2,90 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Своя игра — табло</title>
 <link rel="stylesheet" href="halloween.css">
 <style>
-  body { text-align: center; padding: 20px 20px 210px; }
-  input { font-size: 20px; padding: 10px; }
-  #join button { font-size: 20px; padding: 10px 20px; margin-left: 8px; }
-  .code { font-size: 34px; margin-bottom: 20px; }
-  table { width: 100%; margin-top: 16px; }
-  td { border: 2px solid var(--line); padding: 24px; text-align: center; font-size: 28px; }
-  td.asked { background: var(--asked); color: var(--asked-ink); }
-  td:not(.asked) { background: var(--surface); color: var(--orange); font-family: "Creepster", cursive; font-size: 40px; letter-spacing: 2px; text-shadow: 0 0 10px rgba(255,117,24,.45); }
-  td:not(.asked) b { font-family: "Trebuchet MS", sans-serif; text-shadow: none; font-size: 26px; letter-spacing: 0; }
-  .players { display: flex; justify-content: center; gap: 20px; margin-top: 24px; flex-wrap: wrap; }
-  .player { font-size: 24px; border: 2px solid var(--line); border-radius: 10px; padding: 10px 20px; }
-  .scene { margin: 20px auto; max-width: 90%; }
-  .scene-text { font-size: 42px; }
-  img.scene, video.scene { max-width: 90%; max-height: 60vh; border: 3px solid var(--orange-deep); border-radius: 12px; box-shadow: 0 0 24px rgba(255,117,24,.35); }
+  body { text-align: center; padding: 20px; box-sizing: border-box; }
+
+  /* После подключения на экране только табло и ряд игроков, на всю высоту. */
+  body.joined { height: 100vh; height: 100dvh; padding: 12px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+  body.joined h1, body.joined #join { display: none; }
+  #stage { flex: 1; min-height: 0; display: flex; align-items: stretch; justify-content: center; }
+  #stage .board { height: 100%; }
+  .board-theme { font-size: clamp(14px, 2.4vw, 40px); }
+  .board-cell { font-size: clamp(18px, 4.2vw, 72px); }
+
+  .question { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 0 clamp(8px, 6vw, 120px); }
+  .question-price { font-family: "Creepster", cursive; font-size: clamp(22px, 3vw, 44px); color: var(--muted); }
+  .scene-text { font-size: clamp(24px, 4vw, 64px); line-height: 1.25; max-width: 1400px; }
+  img.scene, video.scene { max-width: 90%; max-height: 50vh; border: 3px solid var(--orange-deep); border-radius: 12px; box-shadow: 0 0 24px rgba(255,117,24,.35); }
+
+  /* Нижняя строка с игроками; по бокам оставляем место зомби и вампиру. */
+  #players { flex: 0 0 auto; padding: 0 clamp(0px, 12vw, 190px); flex-wrap: nowrap; overflow-x: auto; }
+  @media (min-width: 1200px) {
+    .pcard { width: 190px; }
+    .pcard-avatar { width: 72px; height: 72px; font-size: 38px; }
+    .pcard-name { font-size: 22px; }
+    .pcard-score { font-size: 26px; }
+  }
+  @media (max-width: 600px) {
+    #players { padding: 0; justify-content: flex-start; }
+    .board-theme { font-size: 12px; }
+  }
 </style>
 </head>
 <body>
   <h1>🎃 Своя игра 🎃</h1>
-  <div id="join">
-    <input id="code" placeholder="Код игры">
+  <div id="join" class="form">
+    <input id="code" placeholder="Код игры" autocomplete="off" autocapitalize="characters">
     <button onclick="joinDisplay()">Подключить табло</button>
   </div>
+  <div id="err"></div>
 
-  <div class="code" id="codeShown"></div>
-  <div id="board"></div>
-  <div id="question"></div>
+  <div id="stage"></div>
   <div class="players" id="players"></div>
 
   <script src="halloween.js"></script>
   <script src="ws.js"></script>
   <script>
     let ws;
+    let shownKey = null; // какой вопрос (или табло) сейчас нарисован
 
     function joinDisplay() {
       const code = document.getElementById("code").value.trim();
-      ws = connectGame({ onState, onError: (m) => console.error(m) });
+      ws = connectGame({ onState, onError: (m) => { document.getElementById("err").textContent = m; } });
       ws.raw.onopen = () => ws.join(code, "display", "");
     }
 
     function onState(g) {
-      document.getElementById("codeShown").textContent = "Код: " + g.code;
-      renderBoard(g);
-      renderQuestion(g);
-      renderPlayers(g);
+      document.body.classList.add("joined");
+      renderStage(g);
+      document.getElementById("players").innerHTML = playersHtml(g);
     }
 
-    function renderBoard(g) {
-      const el = document.getElementById("board");
-      if (!g.round || g.current) { el.innerHTML = ""; return; }
-      let html = `<h2>${g.round.name}</h2><table>`;
-      const rows = Math.max(...g.round.themes.map(t => t.questions.length));
-      html += "<tr>" + g.round.themes.map(t => `<td><b>${t.name}</b></td>`).join("") + "</tr>";
-      for (let r = 0; r < rows; r++) {
-        html += "<tr>" + g.round.themes.map(t => {
-          const q = t.questions[r];
-          if (!q) return "<td></td>";
-          return `<td class="${q.asked ? "asked" : ""}">${q.asked ? "" : q.price}</td>`;
-        }).join("") + "</tr>";
+    function renderStage(g) {
+      const el = document.getElementById("stage");
+      if (g.current) {
+        // Перерисовываем вопрос только когда открыт новый — иначе анимация
+        // чтения начиналась бы заново при каждом нажатии кнопки игроком.
+        const key = "q" + questionKey(g);
+        if (key !== shownKey) {
+          shownKey = key;
+          el.innerHTML = `<div class="question">
+            <div class="question-price">${g.current.price}</div>
+            ${readingScenesHtml(g.current.scenes)}
+          </div>`;
+        }
+        el.classList.toggle("paused", g.state === "answering");
+        return;
       }
-      html += "</table>";
-      el.innerHTML = html;
+      shownKey = null;
+      el.classList.remove("paused");
+      el.innerHTML = g.round ? boardHtml(g, false) : "";
     }
 
-    function renderQuestion(g) {
-      const el = document.getElementById("question");
-      el.innerHTML = g.current ? g.current.scenes.map(sceneHtml).join("") : "";
-    }
-
-    function renderPlayers(g) {
-      document.getElementById("players").innerHTML = g.players.map(p => {
-        const cls = "player" + (p.id === g.answeringPlayerId ? " answering" : "");
-        return `<div class="${cls}">${p.name}: ${p.score}</div>`;
-      }).join("");
-    }
+    document.getElementById("code").addEventListener("keydown", e => { if (e.key === "Enter") joinDisplay(); });
   </script>
 </body>
 </html>
