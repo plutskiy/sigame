@@ -1,0 +1,105 @@
+package domain
+
+import "sigame/internal/pack"
+
+type GameState string
+
+const (
+	StateLobby        GameState = "lobby"
+	StateRoundBoard   GameState = "round_board"
+	StateQuestionShown GameState = "question_shown"
+	StateAnswering    GameState = "answering"
+	StateFinished     GameState = "finished"
+)
+
+type Role string
+
+const (
+	RoleHost    Role = "host"
+	RolePlayer  Role = "player"
+	RoleDisplay Role = "display"
+)
+
+type Player struct {
+	ID        string
+	Name      string
+	Score     int
+	Connected bool
+}
+
+// QuestionRef адресует конкретный вопрос в паке.
+type QuestionRef struct {
+	Round    int
+	Theme    int
+	Question int
+}
+
+// Game — состояние одной игровой сессии.
+type Game struct {
+	ID     string
+	Code   string // короткий код для подключения игроков/табло
+	PackID string // имя подкаталога пака, используется для URL медиафайлов
+	Pack   *pack.Package
+
+	HostID  string
+	Players map[string]*Player // playerID -> Player
+
+	State GameState
+
+	CurrentRound int
+	Current      *QuestionRef // текущий открытый вопрос, nil если на табло
+
+	// Asked — какие вопросы уже сыграны (закрыты с ответом или без).
+	Asked map[QuestionRef]bool
+
+	// LockedOut — кто уже дал неверный ответ на текущий вопрос и не может
+	// жать кнопку повторно, пока вопрос не закрыт.
+	LockedOut map[string]bool
+
+	// AnsweringPlayerID — кто сейчас нажал buzz и ждёт решения ведущего.
+	AnsweringPlayerID string
+}
+
+func NewGame(id, code, packID string, p *pack.Package, hostID string) *Game {
+	return &Game{
+		ID:        id,
+		Code:      code,
+		PackID:    packID,
+		Pack:      p,
+		HostID:    hostID,
+		Players:   make(map[string]*Player),
+		State:     StateLobby,
+		Asked:     make(map[QuestionRef]bool),
+		LockedOut: make(map[string]bool),
+	}
+}
+
+// Question возвращает вопрос по ссылке, или nil если ссылка некорректна.
+func (g *Game) Question(ref QuestionRef) *pack.Question {
+	if ref.Round < 0 || ref.Round >= len(g.Pack.Rounds) {
+		return nil
+	}
+	round := g.Pack.Rounds[ref.Round]
+	if ref.Theme < 0 || ref.Theme >= len(round.Themes) {
+		return nil
+	}
+	theme := round.Themes[ref.Theme]
+	if ref.Question < 0 || ref.Question >= len(theme.Questions) {
+		return nil
+	}
+	return &theme.Questions[ref.Question]
+}
+
+// RoundFinished сообщает, все ли вопросы текущего раунда сыграны.
+func (g *Game) RoundFinished() bool {
+	round := g.Pack.Rounds[g.CurrentRound]
+	for ti, theme := range round.Themes {
+		for qi := range theme.Questions {
+			ref := QuestionRef{Round: g.CurrentRound, Theme: ti, Question: qi}
+			if !g.Asked[ref] {
+				return false
+			}
+		}
+	}
+	return true
+}

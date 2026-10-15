@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Своя игра — табло</title>
+<style>
+  body { font-family: sans-serif; background: #0a0a2a; color: #fff; text-align: center; padding: 20px; }
+  input { font-size: 20px; padding: 10px; }
+  .code { font-size: 28px; color: #ffcc00; margin-bottom: 20px; }
+  table { border-collapse: collapse; width: 100%; margin-top: 16px; }
+  td { border: 2px solid #334; padding: 24px; text-align: center; font-size: 28px; }
+  td.asked { background: #050514; color: #223; }
+  td:not(.asked) { background: #1b2a5c; }
+  .players { display: flex; justify-content: center; gap: 20px; margin-top: 24px; flex-wrap: wrap; }
+  .player { font-size: 24px; border: 2px solid #334; border-radius: 10px; padding: 10px 20px; }
+  .player.answering { border-color: #ffcc00; box-shadow: 0 0 12px #ffcc00; }
+  .scene { margin: 20px auto; max-width: 90%; }
+  .scene-text { font-size: 42px; }
+  img.scene, video.scene { max-width: 90%; max-height: 60vh; }
+</style>
+</head>
+<body>
+  <h1>Своя игра</h1>
+  <div id="join">
+    <input id="code" placeholder="Код игры">
+    <button onclick="joinDisplay()">Подключить табло</button>
+  </div>
+
+  <div class="code" id="codeShown"></div>
+  <div id="board"></div>
+  <div id="question"></div>
+  <div class="players" id="players"></div>
+
+  <script src="ws.js"></script>
+  <script>
+    let ws;
+
+    function joinDisplay() {
+      const code = document.getElementById("code").value.trim();
+      ws = connectGame({ onState, onError: (m) => console.error(m) });
+      ws.raw.onopen = () => ws.join(code, "display", "");
+    }
+
+    function onState(g) {
+      document.getElementById("codeShown").textContent = "Код: " + g.code;
+      renderBoard(g);
+      renderQuestion(g);
+      renderPlayers(g);
+    }
+
+    function renderBoard(g) {
+      const el = document.getElementById("board");
+      if (!g.round || g.current) { el.innerHTML = ""; return; }
+      let html = `<h2>${g.round.name}</h2><table>`;
+      const rows = Math.max(...g.round.themes.map(t => t.questions.length));
+      html += "<tr>" + g.round.themes.map(t => `<td><b>${t.name}</b></td>`).join("") + "</tr>";
+      for (let r = 0; r < rows; r++) {
+        html += "<tr>" + g.round.themes.map(t => {
+          const q = t.questions[r];
+          if (!q) return "<td></td>";
+          return `<td class="${q.asked ? "asked" : ""}">${q.asked ? "" : q.price}</td>`;
+        }).join("") + "</tr>";
+      }
+      html += "</table>";
+      el.innerHTML = html;
+    }
+
+    function renderQuestion(g) {
+      const el = document.getElementById("question");
+      el.innerHTML = g.current ? g.current.scenes.map(sceneHtml).join("") : "";
+    }
+
+    function renderPlayers(g) {
+      document.getElementById("players").innerHTML = g.players.map(p => {
+        const cls = "player" + (p.id === g.answeringPlayerId ? " answering" : "");
+        return `<div class="${cls}">${p.name}: ${p.score}</div>`;
+      }).join("");
+    }
+  </script>
+</body>
+</html>

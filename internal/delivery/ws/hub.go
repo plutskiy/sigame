@@ -1,0 +1,89 @@
+package ws
+
+import (
+	"encoding/json"
+	"log"
+	"sync"
+
+	"github.com/gorilla/websocket"
+
+	"sigame/internal/domain"
+	"sigame/internal/usecase"
+)
+
+// Client — одно подключение (игрок, ведущий или табло) по WebSocket.
+type Client struct {
+	conn *websocket.Conn
+	send chan []byte
+
+	gameID   string
+	role     domain.Role
+	playerID string
+}
+
+// Hub держит все активные подключения по играм и рассылает им
+// персональные снимки состояния после каждого действия.
+type Hub struct {
+	games usecase.GameUseCase
+
+	mu      sync.Mutex
+	clients map[string]map[*Client]bool // gameID -> clients
+}
+
+func NewHub(games usecase.GameUseCase) *Hub {
+	return &Hub{
+		games:   games,
+		clients: make(map[string]map[*Client]bool),
+	}
+}
+
+func (h *Hub) Register(c *Client) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	if h.clients[c.gameID] == nil {
+		h.clients[c.gameID] = make(map[*Client]bool)
+	}
+	h.clients[c.gameID][c] = true
+}
+
+func (h *Hub) Unregister(c *Client) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	delete(h.clients[c.gameID], c)
+	close(c.send)
+}
+
+// Broadcast строит и отправляет персональный снимок игры g каждому
+// клиенту, подключённому к этой игре.
+func (h *Hub) Broadcast(g *domain.Game) {
+	h.mu.Lock()
+	clients := make([]*Client, 0, len(h.clients[g.ID]))
+	for c := range h.clients[g.ID] {
+		clients = append(clients, c)
+	}
+	h.mu.Unlock()
+
+	for _, c := range clients {
+		view := BuildView(g, c.role, c.playerID)
+		data, err := json.Marshal(stateMsg{Type: "state", Game: view})
+		if err != nil {
+			log.Printf("marshal state for client: %v", err)
+			continue
+		}
+		select {
+		case c.send <- data:
+		default:
+			log.Printf("client send buffer full, dropping state update")
+		}
+	}
+}
+
+func (h *Hub) sendError(c *Client, message string) {
+	data, _ := json.Marshal(errorMsg{Type: "error", Message: message})
+	select {
+	case c.send <- data:
+	default:
+	}
+}

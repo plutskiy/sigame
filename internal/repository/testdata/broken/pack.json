@@ -1,0 +1,22 @@
+{
+  "name": "Broken",
+  "rounds": [
+    {
+      "name": "Раунд 1",
+      "themes": [
+        {
+          "name": "Тема",
+          "questions": [
+            {
+              "price": 100,
+              "scenes": [
+                { "type": "image", "content": "media/missing.jpg" }
+              ],
+              "answer": "Ответ"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+package ws
+
+// Envelope — общий конверт входящих сообщений, по полю Type определяется,
+// в какую конкретную структуру разбирать Payload.
+type Envelope struct {
+	Type string `json:"type"`
+}
+
+type createGameMsg struct {
+	Pack string `json:"pack"`
+}
+
+type joinMsg struct {
+	Code string `json:"code"`
+	Role string `json:"role"`
+	Name string `json:"name"`
+}
+
+type selectQuestionMsg struct {
+	Round    int `json:"round"`
+	Theme    int `json:"theme"`
+	Question int `json:"question"`
+}
+
+type judgeMsg struct {
+	Correct bool `json:"correct"`
+}
+
+// stateMsg — исходящее сообщение с актуальным снимком игры, рассылается
+// каждому клиенту индивидуально (вид зависит от его роли, см. view.go).
+type stateMsg struct {
+	Type string   `json:"type"`
+	Game GameView `json:"game"`
+}
+
+type errorMsg struct {
+	Type    string `json:"type"`
+	Message string `json:"message"`
+}

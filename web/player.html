@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Своя игра — игрок</title>
+<style>
+  body { font-family: sans-serif; background: #111; color: #eee; text-align: center; padding: 20px; }
+  input { font-size: 20px; padding: 10px; margin: 6px; width: 80%; max-width: 300px; }
+  button.join { font-size: 20px; padding: 10px 20px; }
+  #buzz {
+    width: 90vw; height: 50vh; max-width: 500px; font-size: 48px;
+    border-radius: 20px; border: none; background: #c0392b; color: white;
+    margin-top: 30px;
+  }
+  #buzz:disabled { background: #444; color: #888; }
+  #buzz.answering { background: #ffcc00; color: #111; }
+  .score { font-size: 28px; margin-top: 20px; }
+  #err { color: #f66; }
+</style>
+</head>
+<body>
+  <h1>Игрок</h1>
+  <div id="join">
+    <input id="code" placeholder="Код игры">
+    <input id="name" placeholder="Твоё имя">
+    <br>
+    <button class="join" onclick="joinGame()">Войти</button>
+  </div>
+
+  <div id="err"></div>
+  <div class="score" id="score"></div>
+  <button id="buzz" onclick="ws.buzz()" disabled>Ответить</button>
+
+  <script src="ws.js"></script>
+  <script>
+    let ws;
+    let myId = null;
+
+    function joinGame() {
+      const code = document.getElementById("code").value.trim();
+      const name = document.getElementById("name").value.trim();
+      ws = connectGame({ onState, onError });
+      ws.raw.onopen = () => ws.join(code, "player", name);
+    }
+
+    function onError(msg) {
+      document.getElementById("err").textContent = msg;
+    }
+
+    function onState(g) {
+      myId = g.yourPlayerId;
+      const me = g.players.find(p => p.id === myId);
+      document.getElementById("score").textContent = me ? `${me.name}: ${me.score}` : "";
+
+      const btn = document.getElementById("buzz");
+      const lockedOut = me && me.lockedOut;
+      const canBuzz = g.state === "question_shown" && !lockedOut;
+      btn.disabled = !canBuzz;
+      btn.classList.toggle("answering", g.answeringPlayerId === myId);
+    }
+  </script>
+</body>
+</html>

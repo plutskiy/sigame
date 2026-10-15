@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Своя игра — ведущий</title>
+<style>
+  body { font-family: sans-serif; background: #111; color: #eee; padding: 20px; }
+  .setup input, .setup button { font-size: 18px; padding: 8px; margin: 4px 0; }
+  .code { font-size: 32px; font-weight: bold; color: #ffcc00; }
+  table { border-collapse: collapse; width: 100%; margin-top: 16px; }
+  td { border: 1px solid #444; padding: 10px; text-align: center; cursor: pointer; }
+  td.asked { background: #222; color: #555; cursor: default; }
+  td:not(.asked):hover { background: #2a3f5f; }
+  .players { display: flex; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
+  .player { border: 1px solid #444; padding: 8px 12px; border-radius: 6px; }
+  .player.locked { opacity: 0.4; }
+  .player.answering { border-color: #ffcc00; box-shadow: 0 0 8px #ffcc00; }
+  .answer { font-size: 22px; margin: 12px 0; color: #9f9; }
+  .judge button { font-size: 20px; padding: 10px 20px; margin-right: 10px; }
+  #err { color: #f66; }
+</style>
+</head>
+<body>
+  <h1>Ведущий</h1>
+  <div class="setup">
+    <input id="pack" placeholder="Имя пака (например halloween)" value="halloween">
+    <button onclick="createGame()">Создать игру</button>
+    <div>Код для игроков и табло: <span class="code" id="code">—</span></div>
+    <button onclick="ws.start()">Старт</button>
+  </div>
+
+  <div id="err"></div>
+  <div id="board"></div>
+  <div class="players" id="players"></div>
+  <div id="question"></div>
+
+  <script src="ws.js"></script>
+  <script>
+    let ws;
+    let lastGame = null;
+
+    function createGame() {
+      ws = connectGame({ onState, onError });
+      ws.raw.onopen = () => ws.createGame(document.getElementById("pack").value);
+    }
+
+    function onError(msg) {
+      document.getElementById("err").textContent = msg;
+    }
+
+    function onState(g) {
+      lastGame = g;
+      document.getElementById("code").textContent = g.code;
+      renderBoard(g);
+      renderPlayers(g);
+      renderQuestion(g);
+    }
+
+    function renderBoard(g) {
+      const el = document.getElementById("board");
+      if (!g.round) { el.innerHTML = ""; return; }
+      let html = `<h2>${g.round.name}</h2><table>`;
+      const rows = Math.max(...g.round.themes.map(t => t.questions.length));
+      html += "<tr>" + g.round.themes.map(t => `<td><b>${t.name}</b></td>`).join("") + "</tr>";
+      for (let r = 0; r < rows; r++) {
+        html += "<tr>" + g.round.themes.map((t, ti) => {
+          const q = t.questions[r];
+          if (!q) return "<td></td>";
+          const cls = q.asked ? "asked" : "";
+          const onclick = q.asked ? "" : `onclick="ws.selectQuestion(${g.currentRound},${ti},${r})"`;
+          return `<td class="${cls}" ${onclick}>${q.asked ? "" : q.price}</td>`;
+        }).join("") + "</tr>";
+      }
+      html += "</table>";
+      el.innerHTML = html;
+    }
+
+    function renderPlayers(g) {
+      document.getElementById("players").innerHTML = g.players.map(p => {
+        let cls = "player";
+        if (p.lockedOut) cls += " locked";
+        if (p.id === g.answeringPlayerId) cls += " answering";
+        return `<div class="${cls}">${p.name}: ${p.score}</div>`;
+      }).join("");
+    }
+
+    function renderQuestion(g) {
+      const el = document.getElementById("question");
+      if (!g.current) { el.innerHTML = ""; return; }
+      let html = g.current.scenes.map(sceneHtml).join("");
+      if (g.current.answer) html += `<div class="answer">Ответ: ${g.current.answer}</div>`;
+      if (g.state === "answering") {
+        html += `<div class="judge">
+          <button onclick="ws.judge(true)">✅ Верно</button>
+          <button onclick="ws.judge(false)">❌ Неверно</button>
+        </div>`;
+      }
+      el.innerHTML = html;
+    }
+  </script>
+</body>
+</html>
