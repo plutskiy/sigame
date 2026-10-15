@@ -3,24 +3,26 @@
 <head>
 <meta charset="UTF-8">
 <title>Своя игра — табло</title>
+<link rel="stylesheet" href="halloween.css">
 <style>
-  body { font-family: sans-serif; background: #0a0a2a; color: #fff; text-align: center; padding: 20px; }
+  body { text-align: center; padding: 20px 20px 210px; }
   input { font-size: 20px; padding: 10px; }
-  .code { font-size: 28px; color: #ffcc00; margin-bottom: 20px; }
-  table { border-collapse: collapse; width: 100%; margin-top: 16px; }
-  td { border: 2px solid #334; padding: 24px; text-align: center; font-size: 28px; }
-  td.asked { background: #050514; color: #223; }
-  td:not(.asked) { background: #1b2a5c; }
+  #join button { font-size: 20px; padding: 10px 20px; margin-left: 8px; }
+  .code { font-size: 34px; margin-bottom: 20px; }
+  table { width: 100%; margin-top: 16px; }
+  td { border: 2px solid var(--line); padding: 24px; text-align: center; font-size: 28px; }
+  td.asked { background: var(--asked); color: var(--asked-ink); }
+  td:not(.asked) { background: var(--surface); color: var(--orange); font-family: "Creepster", cursive; font-size: 40px; letter-spacing: 2px; text-shadow: 0 0 10px rgba(255,117,24,.45); }
+  td:not(.asked) b { font-family: "Trebuchet MS", sans-serif; text-shadow: none; font-size: 26px; letter-spacing: 0; }
   .players { display: flex; justify-content: center; gap: 20px; margin-top: 24px; flex-wrap: wrap; }
-  .player { font-size: 24px; border: 2px solid #334; border-radius: 10px; padding: 10px 20px; }
-  .player.answering { border-color: #ffcc00; box-shadow: 0 0 12px #ffcc00; }
+  .player { font-size: 24px; border: 2px solid var(--line); border-radius: 10px; padding: 10px 20px; }
   .scene { margin: 20px auto; max-width: 90%; }
   .scene-text { font-size: 42px; }
-  img.scene, video.scene { max-width: 90%; max-height: 60vh; }
+  img.scene, video.scene { max-width: 90%; max-height: 60vh; border: 3px solid var(--orange-deep); border-radius: 12px; box-shadow: 0 0 24px rgba(255,117,24,.35); }
 </style>
 </head>
 <body>
-  <h1>Своя игра</h1>
+  <h1>🎃 Своя игра 🎃</h1>
   <div id="join">
     <input id="code" placeholder="Код игры">
     <button onclick="joinDisplay()">Подключить табло</button>
@@ -31,6 +33,7 @@
   <div id="question"></div>
   <div class="players" id="players"></div>
 
+  <script src="halloween.js"></script>
   <script src="ws.js"></script>
   <script>
     let ws;

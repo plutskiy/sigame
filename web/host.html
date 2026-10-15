@@ -3,21 +3,25 @@
 <head>
 <meta charset="UTF-8">
 <title>Своя игра — ведущий</title>
+<link rel="stylesheet" href="halloween.css">
 <style>
-  body { font-family: sans-serif; background: #111; color: #eee; padding: 20px; }
-  .setup input, .setup button { font-size: 18px; padding: 8px; margin: 4px 0; }
-  .code { font-size: 32px; font-weight: bold; color: #ffcc00; }
-  table { border-collapse: collapse; width: 100%; margin-top: 16px; }
-  td { border: 1px solid #444; padding: 10px; text-align: center; cursor: pointer; }
-  td.asked { background: #222; color: #555; cursor: default; }
-  td:not(.asked):hover { background: #2a3f5f; }
+  body { padding: 20px 20px 210px; }
+  .setup input, .setup button { font-size: 18px; padding: 8px 14px; margin: 4px 0; }
+  .setup > div { margin: 8px 0; }
+  .code { font-size: 36px; }
+  table { width: 100%; margin-top: 16px; }
+  td { border: 1px solid var(--line); padding: 10px; text-align: center; cursor: pointer; background: var(--surface); }
+  td.asked { background: var(--asked); color: var(--asked-ink); cursor: default; }
+  td:not(.asked):hover { background: var(--surface-hover); color: var(--orange); }
   .players { display: flex; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
-  .player { border: 1px solid #444; padding: 8px 12px; border-radius: 6px; }
+  .player { border: 1px solid var(--line); padding: 8px 12px; border-radius: 6px; }
   .player.locked { opacity: 0.4; }
-  .player.answering { border-color: #ffcc00; box-shadow: 0 0 8px #ffcc00; }
-  .answer { font-size: 22px; margin: 12px 0; color: #9f9; }
+  .answer { font-size: 22px; margin: 12px 0; color: var(--slime); }
   .judge button { font-size: 20px; padding: 10px 20px; margin-right: 10px; }
-  #err { color: #f66; }
+  .judge button:first-child { background: var(--slime); box-shadow: 0 3px 0 #4f8a22; }
+  .judge button:last-child { background: var(--blood); box-shadow: 0 3px 0 #9e1f1f; }
+  .scene-text { font-size: 24px; margin: 12px 0; }
+  img.scene, video.scene { max-width: 60%; max-height: 40vh; border: 2px solid var(--orange-deep); border-radius: 8px; }
 </style>
 </head>
 <body>
@@ -34,6 +38,7 @@
   <div class="players" id="players"></div>
   <div id="question"></div>
 
+  <script src="halloween.js"></script>
   <script src="ws.js"></script>
   <script>
     let ws;

@@ -1,0 +1,131 @@
+/* Общая хэллоуин-тема для табло, ведущего и игрока. */
+@import url("https://fonts.googleapis.com/css2?family=Creepster&family=Rubik+Wet+Paint&display=swap");
+
+:root {
+  --bg: #0b0806;          /* почти чёрный фон */
+  --bg-glow: #2a1406;     /* тёплое свечение в центре */
+  --surface: #17100a;     /* ячейки, карточки */
+  --surface-hover: #3a1d08;
+  --line: #5a2e0c;        /* рамки */
+  --orange: #ff7518;      /* тыквенный */
+  --orange-deep: #c2410c;
+  --ink: #f6e7d2;         /* текст */
+  --muted: #8a7058;
+  --asked: #0f0b08;
+  --asked-ink: #3b2c20;
+  --slime: #8be04e;       /* «верно», отвечающий игрок */
+  --blood: #ff4d4d;       /* ошибки */
+  --on-orange: #120904;
+}
+
+html { min-height: 100%; }
+body {
+  font-family: "Trebuchet MS", system-ui, sans-serif;
+  color: var(--ink);
+  background: radial-gradient(ellipse at 50% 35%, var(--bg-glow) 0%, var(--bg) 70%) fixed, var(--bg);
+  margin: 0;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+body > *:not(.hw-decor) { position: relative; z-index: 1; }
+
+h1, h2 {
+  font-family: "Rubik Wet Paint", "Creepster", "Trebuchet MS", cursive;
+  font-weight: 400;
+  letter-spacing: 2px;
+  color: var(--orange);
+  text-shadow: 0 0 12px rgba(255, 117, 24, 0.55), 0 2px 0 #000;
+}
+h1 { font-size: 56px; margin: 8px 0 16px; }
+h2 { font-size: 36px; margin: 12px 0 8px; }
+
+input {
+  background: var(--surface);
+  color: var(--ink);
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  outline: none;
+}
+input::placeholder { color: var(--muted); }
+input:focus { border-color: var(--orange); box-shadow: 0 0 8px rgba(255, 117, 24, 0.5); }
+
+button {
+  background: var(--orange);
+  color: var(--on-orange);
+  border: none;
+  border-radius: 8px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 3px 0 var(--orange-deep), 0 0 10px rgba(255, 117, 24, 0.35);
+}
+button:hover:not(:disabled) { filter: brightness(1.1); }
+button:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--orange-deep); }
+
+.code {
+  font-family: "Rubik Wet Paint", "Creepster", "Trebuchet MS", cursive;
+  letter-spacing: 3px;
+  color: var(--orange);
+  text-shadow: 0 0 10px rgba(255, 117, 24, 0.6);
+}
+
+table { border-collapse: collapse; }
+td { border-color: var(--line) !important; }
+td b { color: var(--orange); }
+
+.player { background: var(--surface); border-color: var(--line) !important; }
+.player.answering {
+  border-color: var(--slime) !important;
+  box-shadow: 0 0 14px var(--slime);
+  color: var(--slime);
+}
+
+#err { color: var(--blood); }
+
+/* ---------- Декорации по краям ---------- */
+.hw-decor { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+.hw-decor svg { position: absolute; display: block; }
+
+.hw-web { width: 220px; height: 220px; opacity: 0.55; }
+.hw-web.tl { top: 0; left: 0; }
+.hw-web.tr { top: 0; right: 0; transform: scaleX(-1); }
+.hw-web.bl { bottom: 0; left: 0; transform: scaleY(-1); width: 150px; height: 150px; opacity: 0.35; }
+
+.hw-spider { top: 0; width: 44px; animation: hw-dangle 5s ease-in-out infinite; transform-origin: top center; }
+.hw-spider.s2 { animation-duration: 6.5s; animation-delay: -2s; }
+@keyframes hw-dangle {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(40px) rotate(3deg); }
+}
+
+.hw-bat { width: 64px; top: 40px; left: -80px; animation: hw-fly 16s linear infinite; }
+.hw-bat path { animation: hw-flap 0.35s ease-in-out infinite alternate; transform-origin: 32px 10px; }
+.hw-bat.b2 { width: 44px; top: 110px; animation-duration: 21s; animation-delay: -8s; }
+.hw-bat.b3 { width: 36px; top: 70px; animation-duration: 26s; animation-delay: -15s; }
+@keyframes hw-fly {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(28vw, 30px); }
+  50% { transform: translate(56vw, -10px); }
+  75% { transform: translate(84vw, 25px); }
+  100% { transform: translate(calc(100vw + 160px), 0); }
+}
+@keyframes hw-flap { from { transform: scaleY(1); } to { transform: scaleY(0.45); } }
+
+.hw-zombie { left: 0; bottom: 0; width: 190px; animation: hw-rise 4s ease-in-out infinite alternate; }
+@keyframes hw-rise { from { transform: translateY(14px) rotate(-2deg); } to { transform: translateY(0) rotate(2deg); } }
+
+.hw-vampire { right: 0; bottom: 0; width: 190px; }
+.hw-vampire .eye { animation: hw-blink 5s infinite; transform-origin: center; transform-box: fill-box; }
+@keyframes hw-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+
+/* На телефоне игрока декорации поменьше, чтобы не мешали кнопке. */
+@media (max-width: 600px) {
+  .hw-web { width: 130px; height: 130px; }
+  .hw-zombie, .hw-vampire { width: 110px; opacity: 0.85; }
+  .hw-bat { width: 40px; }
+  .hw-spider { width: 30px; }
+  h1 { font-size: 44px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hw-decor * { animation: none !important; }
+}
