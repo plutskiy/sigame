@@ -1,22 +1,35 @@
 // Общая обёртка над WebSocket для всех трёх клиентов (host/player/display).
-// state(view) вызывается при каждом новом снимке игры от сервера.
-function connectGame({ onState, onError }) {
+// onState(view) вызывается при каждом новом снимке игры от сервера.
+// onOpen(api) — при каждом (пере)подключении: там клиент заново входит в игру.
+// Сервер узнаёт устройство по сессионной cookie, поэтому после обрыва связи
+// или перезагрузки страницы игрок возвращается в игру тем же игроком.
+function connectGame({ onState, onError, onOpen }) {
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
-  const socket = new WebSocket(`${proto}//${location.host}/ws`);
+  let socket = null;
+  let stopped = false;
+  let retryMs = 1000;
 
-  socket.onmessage = (ev) => {
-    const msg = JSON.parse(ev.data);
-    if (msg.type === "state") onState(msg.game);
-    else if (msg.type === "error") onError(msg.message);
-  };
-
-  socket.onerror = () => onError("Ошибка соединения");
-
-  function send(obj) {
-    socket.send(JSON.stringify(obj));
+  function open() {
+    socket = new WebSocket(`${proto}//${location.host}/ws`);
+    socket.onopen = () => { retryMs = 1000; if (onOpen) onOpen(api); };
+    socket.onmessage = (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.type === "state") onState(msg.game);
+      else if (msg.type === "error") onError(msg.message);
+    };
+    socket.onclose = () => {
+      if (stopped) return;
+      onError("Связь потеряна, переподключаемся…");
+      setTimeout(open, retryMs);
+      retryMs = Math.min(retryMs * 2, 10000);
+    };
   }
 
-  return {
+  function send(obj) {
+    if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(obj));
+  }
+
+  const api = {
     createGame: (pack) => send({ type: "create_game", pack }),
     join: (code, role, name) => send({ type: "join", code, role, name }),
     start: () => send({ type: "start" }),
@@ -24,9 +37,19 @@ function connectGame({ onState, onError }) {
       send({ type: "select_question", round, theme, question }),
     buzz: () => send({ type: "buzz" }),
     judge: (correct) => send({ type: "judge", correct }),
-    raw: socket,
+    close: () => { stopped = true; if (socket) socket.close(); },
   };
+  open();
+  return api;
 }
+
+// Запоминание игры в браузере, чтобы после перезагрузки страницы зайти
+// обратно автоматически. key — "host" | "player" | "display".
+const savedGame = {
+  get(key) { try { return JSON.parse(localStorage.getItem("sigame." + key)); } catch (e) { return null; } },
+  set(key, v) { try { localStorage.setItem("sigame." + key, JSON.stringify(v)); } catch (e) {} },
+  clear(key) { try { localStorage.removeItem("sigame." + key); } catch (e) {} },
+};
 
 function sceneHtml(scene) {
   switch (scene.type) {
@@ -87,13 +110,21 @@ function playersHtml(g) {
     if (p.id === g.answeringPlayerId) cls += " answering";
     if (p.lockedOut) cls += " locked";
     if (!p.connected) cls += " offline";
-    const initial = escapeHtml(Array.from(p.name || "?")[0].toUpperCase());
     return `<div class="${cls}">
-      <div class="pcard-avatar">${initial}</div>
+      ${avatarHtml(p)}
       <div class="pcard-name">${escapeHtml(p.name)}</div>
       <div class="pcard-score${p.score < 0 ? " neg" : ""}">${p.score}</div>
     </div>`;
   }).join("");
+}
+
+// Аватарка игрока: загруженное фото или первая буква имени на тыкве.
+function avatarHtml(p, extraClass) {
+  const cls = "pcard-avatar" + (extraClass ? " " + extraClass : "");
+  if (p.avatar && p.avatar.startsWith("/avatars/")) {
+    return `<div class="${cls} has-photo"><img src="${encodeURI(p.avatar)}" alt=""></div>`;
+  }
+  return `<div class="${cls}">${escapeHtml(Array.from(p.name || "?")[0].toUpperCase())}</div>`;
 }
 
 // Сцены вопроса; текстовые сцены разбиты на буквы, и цвет проходит по ним

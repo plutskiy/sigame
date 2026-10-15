@@ -25,6 +25,12 @@ type Player struct {
 	Name      string
 	Score     int
 	Connected bool
+
+	// SessionID — сессия браузера (cookie), с которой зашёл игрок. По ней
+	// повторный вход с того же устройства возвращает этого же игрока.
+	SessionID string
+	// AvatarURL — адрес загруженной аватарки, пусто если её нет.
+	AvatarURL string
 }
 
 // QuestionRef адресует конкретный вопрос в паке.

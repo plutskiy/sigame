@@ -2,11 +2,14 @@ package ws
 
 import (
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 
 	"github.com/gorilla/websocket"
 
+	"sigame/internal/avatar"
+	"sigame/internal/delivery/session"
 	"sigame/internal/domain"
 )
 
@@ -18,12 +21,15 @@ var upgrader = websocket.Upgrader{
 // Handler отдаёт HTTP-хендлер для апгрейда соединения до WebSocket.
 // Привязка к конкретной игре и роли происходит первым сообщением клиента
 // (create_game или join), а не параметрами URL.
+// Сессию клиента (cookie, см. пакет session) хендлер берёт из запроса на
+// апгрейд — её должен выставить session.Middleware.
 type Handler struct {
-	hub *Hub
+	hub     *Hub
+	avatars *avatar.Store
 }
 
-func NewHandler(hub *Hub) *Handler {
-	return &Handler{hub: hub}
+func NewHandler(hub *Hub, avatars *avatar.Store) *Handler {
+	return &Handler{hub: hub, avatars: avatars}
 }
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -34,6 +40,11 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	c := &Client{conn: conn, send: make(chan []byte, 16)}
+	// Без cookie в запросе браузер сессию не хранит — такой клиент может
+	// смотреть табло, но не войти игроком или ведущим (см. usecase).
+	if sid, fromCookie := session.FromRequest(r); fromCookie {
+		c.sessionID = sid
+	}
 	go c.writePump()
 	h.readPump(c)
 }
@@ -42,6 +53,7 @@ func (h *Handler) readPump(c *Client) {
 	defer func() {
 		if c.gameID != "" {
 			h.hub.Unregister(c)
+			h.markDisconnected(c)
 		} else {
 			close(c.send)
 		}
@@ -69,11 +81,14 @@ func (h *Handler) readPump(c *Client) {
 func (h *Handler) handle(c *Client, msgType string, raw []byte) error {
 	switch msgType {
 	case "create_game":
+		if c.gameID != "" {
+			return errAlreadyJoined
+		}
 		var m createGameMsg
 		if err := json.Unmarshal(raw, &m); err != nil {
 			return err
 		}
-		g, err := h.hub.games.CreateGame(m.Pack)
+		g, err := h.hub.games.CreateGame(m.Pack, c.sessionID)
 		if err != nil {
 			return err
 		}
@@ -89,12 +104,20 @@ func (h *Handler) handle(c *Client, msgType string, raw []byte) error {
 		if err := json.Unmarshal(raw, &m); err != nil {
 			return err
 		}
-		player, g, err := h.hub.games.JoinGame(m.Code, domain.Role(m.Role), m.Name)
+		if c.gameID != "" {
+			return errAlreadyJoined
+		}
+		player, g, err := h.hub.games.JoinGame(m.Code, domain.Role(m.Role), m.Name, c.sessionID)
 		if err != nil {
 			return err
 		}
+		if c.role = domain.Role(m.Role); c.role == domain.RolePlayer {
+			// Аватарку могли загрузить до входа в игру.
+			if url := h.avatars.URL(c.sessionID); url != "" {
+				h.hub.games.SetAvatar(c.sessionID, url)
+			}
+		}
 		c.gameID = g.ID
-		c.role = domain.Role(m.Role)
 		if player != nil {
 			c.playerID = player.ID
 		}
@@ -148,6 +171,18 @@ func (h *Handler) handle(c *Client, msgType string, raw []byte) error {
 	}
 }
 
+// markDisconnected помечает игрока отключённым, если у него не осталось
+// других подключений (при перезагрузке страницы новое может открыться раньше,
+// чем закроется старое).
+func (h *Handler) markDisconnected(c *Client) {
+	if c.playerID == "" || h.hub.HasPlayerConnection(c.gameID, c.playerID) {
+		return
+	}
+	if g, err := h.hub.games.Disconnect(c.gameID, c.playerID); err == nil {
+		h.hub.Broadcast(g)
+	}
+}
+
 func (c *Client) writePump() {
 	for data := range c.send {
 		if err := c.conn.WriteMessage(websocket.TextMessage, data); err != nil {
@@ -155,6 +190,8 @@ func (c *Client) writePump() {
 		}
 	}
 }
+
+var errAlreadyJoined = errors.New("это подключение уже в игре")
 
 type errUnknownMessageType string
 

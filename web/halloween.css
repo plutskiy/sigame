@@ -119,6 +119,8 @@ button:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 v
   background: radial-gradient(circle at 40% 35%, #ffa04a, var(--orange) 55%, var(--orange-deep));
   box-shadow: 0 0 10px rgba(255, 117, 24, .35);
 }
+.pcard-avatar.has-photo { background: #000; overflow: hidden; border: 2px solid var(--orange); box-sizing: border-box; }
+.pcard-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pcard-name { font-weight: 700; font-size: 18px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pcard-score {
   width: 100%; text-align: center; font-weight: 700; font-size: 20px;
@@ -127,6 +129,7 @@ button:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 v
 .pcard-score.neg { color: var(--blood); }
 .pcard.answering { background: #1f3a10; border-color: var(--slime); box-shadow: 0 0 18px var(--slime); }
 .pcard.answering .pcard-name { color: var(--slime); }
+.pcard.answering .pcard-avatar.has-photo { border-color: var(--slime); }
 .pcard.locked { opacity: .4; }
 .pcard.offline { filter: grayscale(1); opacity: .5; }
 
@@ -193,7 +196,9 @@ button:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 v
   .form input, .form button { flex: 0 0 auto; max-width: none; width: 100%; box-sizing: border-box; font-size: 18px; }
   .pcard { width: 104px; padding: 6px; gap: 4px; }
   .pcard-avatar { width: 38px; height: 38px; font-size: 20px; }
-  .pcard-name { font-size: 14px; }
+  .pcard-avatar.has-photo { background: #000; overflow: hidden; border: 2px solid var(--orange); box-sizing: border-box; }
+.pcard-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pcard-name { font-size: 14px; }
   .pcard-score { font-size: 16px; }
   .board { gap: 3px; }
   .board-theme, .board-cell { padding: 4px; border-radius: 4px; }

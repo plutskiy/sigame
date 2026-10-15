@@ -2,22 +2,43 @@ package usecase
 
 import (
 	"crypto/rand"
+	"errors"
 	"fmt"
+	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"sigame/internal/domain"
 	"sigame/internal/repository"
 )
 
-var ErrNotFound = fmt.Errorf("game not found")
+var (
+	ErrNotFound     = fmt.Errorf("game not found")
+	ErrNotHost      = errors.New("эта игра создана на другом устройстве")
+	ErrHostAsPlayer = errors.New("ведущий не может войти в свою игру игроком")
+	ErrEmptyName    = errors.New("введи имя")
+	ErrNoSession    = errors.New("нет сессии: включи cookies в браузере")
+)
+
+// MaxNameLength — максимальная длина имени игрока в символах.
+const MaxNameLength = 24
 
 // GameUseCase — бизнес-логика игровой сессии: создание игры, подключение
 // ролей, выбор вопроса, buzz и судейство. Детали транспорта (ws/http) сюда
 // не просачиваются; каждый метод возвращает актуальный снимок игры, который
 // вызывающий слой (ws handler) рассылает всем подключённым клиентам.
 type GameUseCase interface {
-	CreateGame(packID string) (*domain.Game, error)
-	JoinGame(code string, role domain.Role, playerName string) (*domain.Player, *domain.Game, error)
+	// CreateGame создаёт игру; sessionID — сессия ведущего, только с неё
+	// потом можно снова зайти ведущим в эту игру.
+	CreateGame(packID, sessionID string) (*domain.Game, error)
+	// JoinGame подключает ведущего, игрока или табло. Игрок с той же сессией
+	// не создаётся заново — возвращается уже существующий (переподключение).
+	JoinGame(code string, role domain.Role, playerName, sessionID string) (*domain.Player, *domain.Game, error)
+	// Disconnect помечает игрока отключённым (закрыл вкладку, пропала сеть).
+	Disconnect(gameID, playerID string) (*domain.Game, error)
+	// SetAvatar ставит аватарку всем игрокам сессии во всех играх и
+	// возвращает изменённые игры, чтобы разослать им новое состояние.
+	SetAvatar(sessionID, avatarURL string) []*domain.Game
 	StartGame(gameID string) (*domain.Game, error)
 	SelectQuestion(gameID string, ref domain.QuestionRef) (*domain.Game, error)
 	Buzz(gameID, playerID string) (*domain.Game, error)
@@ -40,7 +61,10 @@ func NewGameUseCase(packs repository.PackRepository) GameUseCase {
 	}
 }
 
-func (u *gameUseCase) CreateGame(packID string) (*domain.Game, error) {
+func (u *gameUseCase) CreateGame(packID, sessionID string) (*domain.Game, error) {
+	if sessionID == "" {
+		return nil, ErrNoSession
+	}
 	p, err := u.packs.Load(packID)
 	if err != nil {
 		return nil, fmt.Errorf("load pack: %w", err)
@@ -54,7 +78,7 @@ func (u *gameUseCase) CreateGame(packID string) (*domain.Game, error) {
 	hostID := randomID(16)
 
 	g := domain.NewGame(id, code, packID, p, hostID)
-	g.Players[hostID] = &domain.Player{ID: hostID, Name: "Ведущий", Connected: true}
+	g.Players[hostID] = &domain.Player{ID: hostID, Name: "Ведущий", Connected: true, SessionID: sessionID}
 
 	u.games[id] = g
 	u.codes[code] = id
@@ -62,7 +86,7 @@ func (u *gameUseCase) CreateGame(packID string) (*domain.Game, error) {
 	return g, nil
 }
 
-func (u *gameUseCase) JoinGame(code string, role domain.Role, playerName string) (*domain.Player, *domain.Game, error) {
+func (u *gameUseCase) JoinGame(code string, role domain.Role, playerName, sessionID string) (*domain.Player, *domain.Game, error) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 
@@ -74,18 +98,83 @@ func (u *gameUseCase) JoinGame(code string, role domain.Role, playerName string)
 	switch role {
 	case domain.RoleHost:
 		host := g.Players[g.HostID]
+		if sessionID == "" || host.SessionID != sessionID {
+			return nil, nil, ErrNotHost
+		}
 		host.Connected = true
 		return host, g, nil
 	case domain.RoleDisplay:
 		// Табло не регистрируется как игрок, просто смотрит на игру.
 		return nil, g, nil
 	case domain.RolePlayer:
-		p := &domain.Player{ID: randomID(16), Name: playerName, Connected: true}
+		if sessionID == "" {
+			return nil, nil, ErrNoSession
+		}
+		if g.Players[g.HostID].SessionID == sessionID {
+			return nil, nil, ErrHostAsPlayer
+		}
+		name := normalizeName(playerName)
+
+		// Одно устройство — один игрок: повторный вход возвращает того же
+		// игрока с его очками, а не создаёт нового.
+		for id, p := range g.Players {
+			if id != g.HostID && p.SessionID == sessionID {
+				p.Connected = true
+				if name != "" {
+					p.Name = name
+				}
+				return p, g, nil
+			}
+		}
+
+		if name == "" {
+			return nil, nil, ErrEmptyName
+		}
+		p := &domain.Player{ID: randomID(16), Name: name, Connected: true, SessionID: sessionID}
 		g.Players[p.ID] = p
 		return p, g, nil
 	default:
 		return nil, nil, fmt.Errorf("unknown role %q", role)
 	}
+}
+
+func (u *gameUseCase) Disconnect(gameID, playerID string) (*domain.Game, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	g, err := u.findByIDLocked(gameID)
+	if err != nil {
+		return nil, err
+	}
+	if p, ok := g.Players[playerID]; ok {
+		p.Connected = false
+	}
+	return g, nil
+}
+
+func (u *gameUseCase) SetAvatar(sessionID, avatarURL string) []*domain.Game {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	var changed []*domain.Game
+	for _, g := range u.games {
+		for id, p := range g.Players {
+			if id != g.HostID && p.SessionID == sessionID {
+				p.AvatarURL = avatarURL
+				changed = append(changed, g)
+			}
+		}
+	}
+	return changed
+}
+
+// normalizeName обрезает пробелы и слишком длинные имена.
+func normalizeName(name string) string {
+	name = strings.TrimSpace(name)
+	if utf8.RuneCountInString(name) > MaxNameLength {
+		name = string([]rune(name)[:MaxNameLength])
+	}
+	return name
 }
 
 func (u *gameUseCase) StartGame(gameID string) (*domain.Game, error) {

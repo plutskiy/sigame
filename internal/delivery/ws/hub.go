@@ -16,9 +16,10 @@ type Client struct {
 	conn *websocket.Conn
 	send chan []byte
 
-	gameID   string
-	role     domain.Role
-	playerID string
+	gameID    string
+	role      domain.Role
+	playerID  string
+	sessionID string
 }
 
 // Hub держит все активные подключения по играм и рассылает им
@@ -53,6 +54,19 @@ func (h *Hub) Unregister(c *Client) {
 
 	delete(h.clients[c.gameID], c)
 	close(c.send)
+}
+
+// HasPlayerConnection сообщает, есть ли у игрока ещё открытое подключение
+// к игре (например, он перезагрузил страницу и новое соединение уже открыто).
+func (h *Hub) HasPlayerConnection(gameID, playerID string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for c := range h.clients[gameID] {
+		if c.playerID == playerID {
+			return true
+		}
+	}
+	return false
 }
 
 // Broadcast строит и отправляет персональный снимок игры g каждому

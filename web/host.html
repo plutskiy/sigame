@@ -13,6 +13,8 @@
   .code { font-size: 36px; vertical-align: middle; }
   /* Игра создана — форма не нужна; игра началась — не нужна и кнопка «Старт». */
   body.created .setup .form, body.started #start { display: none; }
+  #newGame { display: none; margin-left: 12px; font-size: 14px; padding: 6px 12px; background: transparent; color: var(--muted); border: 1px solid var(--line); box-shadow: none; vertical-align: middle; }
+  body.created #newGame { display: inline-block; }
 
   #board { margin-top: 16px; }
   #board .board { min-height: 40vh; }
@@ -51,7 +53,8 @@
       <input id="pack" placeholder="Имя пака (например halloween)" value="halloween">
       <button onclick="createGame()">Создать игру</button>
     </div>
-    <div class="code-line">Код для игроков и табло: <span class="code" id="code">—</span></div>
+    <div class="code-line">Код для игроков и табло: <span class="code" id="code">—</span>
+      <button id="newGame" class="ghost" onclick="newGame()">Новая игра</button></div>
     <button id="start" onclick="ws.start()" style="font-size:18px;padding:10px 22px">Старт</button>
   </div>
 
@@ -66,17 +69,44 @@
     let ws;
     let shownKey = null;
 
+    // code — игра, в которую ведущий возвращается (после перезагрузки или
+    // обрыва связи); без него при подключении создаётся новая игра.
+    let code = null;
+
+    function connect() {
+      if (ws) ws.close();
+      ws = connectGame({
+        onState, onError,
+        onOpen: (api) => code ? api.join(code, "host", "") : api.createGame(document.getElementById("pack").value),
+      });
+    }
+
     function createGame() {
-      ws = connectGame({ onState, onError });
-      ws.raw.onopen = () => ws.createGame(document.getElementById("pack").value);
+      code = null;
+      connect();
+    }
+
+    function newGame() {
+      if (!confirm("Начать новую игру? Текущая останется без ведущего.")) return;
+      savedGame.clear("host");
+      location.reload();
     }
 
     function onError(msg) {
       document.getElementById("err").textContent = msg;
+      if (code && (msg === "game not found" || msg.startsWith("эта игра создана"))) {
+        // Сохранённой игры больше нет — показываем форму создания заново.
+        savedGame.clear("host");
+        code = null;
+        if (ws) ws.close();
+        document.body.classList.remove("created", "started");
+      }
     }
 
     function onState(g) {
       document.getElementById("err").textContent = "";
+      code = g.code;
+      savedGame.set("host", { code });
       document.getElementById("code").textContent = g.code;
       document.body.classList.add("created");
       document.body.classList.toggle("started", g.state !== "lobby");
@@ -111,6 +141,11 @@
       }
       document.getElementById("controls").innerHTML = html;
     }
+
+    // После перезагрузки страницы возвращаемся к своей игре: сервер узнает
+    // ведущего по сессионной cookie.
+    const saved = savedGame.get("host");
+    if (saved && saved.code) { code = saved.code; connect(); }
   </script>
 </body>
 </html>

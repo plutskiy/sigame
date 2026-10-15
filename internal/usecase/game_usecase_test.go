@@ -12,16 +12,16 @@ func newTestGame(t *testing.T) (GameUseCase, *domain.Game, *domain.Player, *doma
 
 	u := NewGameUseCase(repository.NewFilePackRepository("../pack/example"))
 
-	g, err := u.CreateGame("halloween")
+	g, err := u.CreateGame("halloween", "host-session")
 	if err != nil {
 		t.Fatalf("CreateGame() error = %v", err)
 	}
 
-	p1, _, err := u.JoinGame(g.Code, domain.RolePlayer, "Петя")
+	p1, _, err := u.JoinGame(g.Code, domain.RolePlayer, "Петя", "session-1")
 	if err != nil {
 		t.Fatalf("JoinGame(p1) error = %v", err)
 	}
-	p2, _, err := u.JoinGame(g.Code, domain.RolePlayer, "Вася")
+	p2, _, err := u.JoinGame(g.Code, domain.RolePlayer, "Вася", "session-2")
 	if err != nil {
 		t.Fatalf("JoinGame(p2) error = %v", err)
 	}
