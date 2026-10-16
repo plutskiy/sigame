@@ -136,3 +136,25 @@ func TestJoinGame_EmptyCodeJoinsCurrentGame(t *testing.T) {
 		t.Errorf("host rejoin without code: g=%v err=%v", g, err)
 	}
 }
+
+func TestJoinGame_PlayerColorsDistinctAndStable(t *testing.T) {
+	u, g := newLobby(t)
+	seen := map[int]bool{}
+	var first *domain.Player
+	for i, sess := range []string{"a", "b", "c", "d", "e", "f"} {
+		p, _, err := u.JoinGame(g.Code, domain.RolePlayer, "Игрок", sess)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i == 0 {
+			first = p
+		}
+		if seen[p.Color] {
+			t.Fatalf("player %d got a repeated color %d", i, p.Color)
+		}
+		seen[p.Color] = true
+	}
+	if again, _, _ := u.JoinGame(g.Code, domain.RolePlayer, "", "a"); again.Color != first.Color {
+		t.Errorf("rejoin changed color: %d -> %d", first.Color, again.Color)
+	}
+}

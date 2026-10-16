@@ -92,7 +92,7 @@
         <div class="lobby-left">
           <div class="kicker">Добро пожаловать на…</div>
           <h1 class="lobby-title">Своя игра</h1>
-          ${noirEmblems()}
+          ${noirEmblems(null, [1, 3, 4, 2])}
           <div class="panel-wrap"><div class="panel lobby-join">${joinBlock}</div></div>
           <div class="lobby-wait">${wait}</div>
         </div>
@@ -144,7 +144,7 @@
       const face = p.avatar && p.avatar.startsWith("/avatars/")
         ? `<img src="${encodeURI(p.avatar)}" alt="">`
         : escapeHtml(Array.from(p.name || "?")[0].toUpperCase());
-      el.innerHTML = `<div class="splash" role="status">
+      el.innerHTML = `<div class="splash acc-${playerColor(p)}" role="status">
         <div class="splash-left">
           <div class="kicker">Отвечает…</div>
           <h1 class="splash-name">${escapeHtml(p.name)}</h1>

@@ -121,7 +121,12 @@
       const g = lastGame;
       const me = g.players.find(p => p.id === myId);
       document.getElementById("score").textContent = me ? `${me.name}: ${me.score}` : "";
-      if (me) document.getElementById("myAvatar").innerHTML = avatarHtml(me);
+      if (me) {
+        document.getElementById("myAvatar").innerHTML = avatarHtml(me);
+        // Страница и кнопка «Ответить» — в подписном цвете игрока.
+        document.body.className = document.body.className.replace(/\bacc-\d\b/g, "").trim();
+        document.body.classList.add(`acc-${playerColor(me)}`);
+      }
 
       const btn = document.getElementById("buzz");
       const allowed = g.state === "question_shown" && !(me && me.lockedOut);

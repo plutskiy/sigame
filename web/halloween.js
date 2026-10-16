@@ -102,9 +102,10 @@
     skull: `<path d="M12 2.5a8 8 0 0 0-8 8c0 2.6 1.3 4.4 3 5.4v3.6h2.2v-2h1.7v2h2.2v-2h1.7v2H17v-3.6c1.7-1 3-2.8 3-5.4a8 8 0 0 0-8-8zM8.6 9a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm6.8 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM12 13.2l1.2 2.2h-2.4z"/>`,
     moon: `<path d="M15.5 2.5a9.5 9.5 0 1 0 6 16.6A8.2 8.2 0 0 1 15.5 2.5z"/>`,
   };
-  window.noirEmblems = function (names) {
-    return `<div class="emblems">${(names || ["pumpkin", "bat", "skull", "moon"]).map(n =>
-      `<span class="emblem"><svg ${NS} viewBox="0 0 24 24" fill-rule="evenodd" aria-hidden="true">${GLYPHS[n]}</svg></span>`).join("")}</div>`;
+  // accs — необязательные номера подписных цветов для каждой эмблемы (иначе цвет родителя).
+  window.noirEmblems = function (names, accs) {
+    return `<div class="emblems">${(names || ["pumpkin", "bat", "skull", "moon"]).map((n, i) =>
+      `<span class="emblem${accs ? " acc-" + accs[i % accs.length] : ""}"><svg ${NS} viewBox="0 0 24 24" fill-rule="evenodd" aria-hidden="true">${GLYPHS[n]}</svg></span>`).join("")}</div>`;
   };
 
   // Брызги и летучие мыши для плакатных панелей.

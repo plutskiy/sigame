@@ -140,7 +140,10 @@ func (u *gameUseCase) JoinGame(code string, role domain.Role, playerName, sessio
 		if name == "" {
 			return nil, nil, ErrEmptyName
 		}
-		p := &domain.Player{ID: randomID(16), Name: name, Connected: true, SessionID: sessionID}
+		p := &domain.Player{
+			ID: randomID(16), Name: name, Connected: true, SessionID: sessionID,
+			Color: (len(g.Players) - 1) % domain.PlayerColors, // минус ведущий
+		}
 		g.Players[p.ID] = p
 		return p, g, nil
 	default:

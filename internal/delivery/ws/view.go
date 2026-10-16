@@ -58,6 +58,7 @@ type PlayerView struct {
 	Connected bool   `json:"connected"`
 	LockedOut bool   `json:"lockedOut"`
 	Avatar    string `json:"avatar,omitempty"`
+	Color     int    `json:"color"`
 }
 
 // BuildView строит персональный снимок игры для клиента с ролью role и
@@ -93,6 +94,7 @@ func BuildView(g *domain.Game, role domain.Role, playerID string) GameView {
 			Connected: p.Connected,
 			LockedOut: g.LockedOut[id],
 			Avatar:    p.AvatarURL,
+			Color:     p.Color,
 		})
 	}
 	// Players — map, порядок обхода случайный; сортируем, чтобы карточки

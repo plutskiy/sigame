@@ -91,7 +91,7 @@ function questionKey(g) {
 
 // Табло: строка на тему — название слева, цены справа (как в оригинальной «Своей игре»).
 // Оформлено как панель-пергамент с вывеской раунда; у темы — язычок цвета
-// категории (золото / зелёный / фиолетовый по кругу), цена — на шильдике.
+// категории (янтарь / бирюза / пурпур / индиго / алый по кругу), цена — на шильдике.
 // clickable — для ведущего: клик по цене открывает вопрос.
 function boardHtml(g, clickable) {
   const themes = g.round.themes;
@@ -103,7 +103,7 @@ function boardHtml(g, clickable) {
     </span></div>
     <div class="board${clickable ? " board-click" : ""}" style="--cols:${cols};--rows:${themes.length}">`;
   themes.forEach((t, ti) => {
-    html += `<div class="board-theme cat-${ti % 3}">${escapeHtml(t.name)}</div>`;
+    html += `<div class="board-theme cat-${ti % 5}">${escapeHtml(t.name)}</div>`;
     for (let qi = 0; qi < cols; qi++) {
       const q = t.questions[qi];
       if (!q || q.asked) { html += `<div class="board-cell asked"></div>`; continue; }
@@ -117,7 +117,7 @@ function boardHtml(g, clickable) {
 // Нижний ряд карточек игроков.
 function playersHtml(g) {
   return (g.players || []).map(p => {
-    let cls = "pcard";
+    let cls = `pcard acc-${playerColor(p)}`;
     if (p.id === g.answeringPlayerId) cls += " answering";
     if (p.lockedOut) cls += " locked";
     if (!p.connected) cls += " offline";
@@ -127,6 +127,11 @@ function playersHtml(g) {
       <div class="pcard-score${p.score < 0 ? " neg" : ""}">${p.score}</div>
     </div>`;
   }).join("");
+}
+
+// Номер подписного цвета игрока (выдаёт сервер по порядку входа), 0..5.
+function playerColor(p) {
+  return Number.isInteger(p.color) ? ((p.color % 6) + 6) % 6 : 0;
 }
 
 // Аватарка игрока: загруженное фото или первая буква имени на тыкве.

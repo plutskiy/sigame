@@ -31,7 +31,13 @@ type Player struct {
 	SessionID string
 	// AvatarURL — адрес загруженной аватарки, пусто если её нет.
 	AvatarURL string
+	// Color — номер подписного цвета игрока (0..PlayerColors-1), выдаётся по
+	// порядку входа, чтобы у соседей по табло цвета не совпадали.
+	Color int
 }
+
+// PlayerColors — сколько подписных цветов в палитре игроков на клиенте.
+const PlayerColors = 6
 
 // QuestionRef адресует конкретный вопрос в паке.
 type QuestionRef struct {
