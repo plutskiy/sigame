@@ -1,180 +1,493 @@
-/* Общая хэллоуин-тема для табло, ведущего и игрока. */
-@import url("https://fonts.googleapis.com/css2?family=Creepster&family=Rubik+Wet+Paint&display=swap");
+/* Тема «Хэллоуин-нуар»: оккультный нуар 1920-х, плакатная печать, пергамент.
+   Общая для табло, ведущего и игрока. Токены — в :root; описание дизайн-системы
+   — в артефакте SIGame Design System. */
+@import url("https://fonts.googleapis.com/css2?family=Yeseva+One&family=Oswald:wght@500;600;700&family=PT+Sans:ital,wght@0,400;0,700;1,400&display=swap");
 
 :root {
-  --bg: #0b0806;          /* почти чёрный фон */
-  --bg-glow: #2a1406;     /* тёплое свечение в центре */
-  --surface: #17100a;     /* ячейки, карточки */
-  --surface-hover: #3a1d08;
-  --line: #5a2e0c;        /* рамки */
-  --orange: #ff7518;      /* тыквенный */
-  --orange-deep: #c2410c;
-  --ink: #f6e7d2;         /* текст */
-  --muted: #8a7058;
-  --asked: #0f0b08;
-  --asked-ink: #3b2c20;
-  --slime: #8be04e;       /* «верно», отвечающий игрок */
-  --blood: #ff4d4d;       /* ошибки */
-  --on-orange: #120904;
+  /* Ночь: фон и тёмные панели */
+  --night-950: #0a0c11;   /* фон страницы */
+  --night-900: #10141c;   /* тёмные плашки под цифрами */
+  --night-800: #171d29;   /* тёмные панели («эксперт»), поля ввода */
+  --night-700: #232c3c;   /* линии на тёмном */
+  --occult: #8da2c0;      /* оккультная геометрия фона (с малой прозрачностью) */
+
+  /* Пергамент */
+  --paper-200: #e6d7b4;   /* плитки на пергаменте */
+  --paper-300: #d9c7a0;   /* панель */
+  --paper-500: #b8a88a;   /* потёртости, сыгранные плитки */
+  --paper-600: #9c8b68;   /* табличка с названием */
+  --paper-800: #6b5a3c;   /* рамка на пергаменте */
+  --paper-ink: #1c150d;   /* текст на пергаменте */
+
+  /* Акценты */
+  --cream: #f3e6cf;       /* заголовки и текст на тёмном */
+  --muted: #a3acbc;       /* второстепенный текст на тёмном */
+  --red: #c8302a;         /* кнопки, эмблемы */
+  --red-deep: #7e1a16;
+  --on-red: #fffaf2;      /* текст на красном: 5.2:1 (кремовый дал бы 4.35:1) */
+  --navy: #1f3550;
+  --pumpkin: #ff7518;     /* хэллоуинский акцент: «прочитанный» текст, тыквы */
+  --mint: #7cffd6;        /* цены, очки, ключевые цифры */
+  --gold: #e3b341;        /* отвечающий игрок, «эксперт»-рамка */
+  --green: #6fbf4a;       /* категория, «верно» */
+  --violet: #a77bf0;      /* категория */
+
+  /* Шрифты */
+  --font-display: "Yeseva One", "Playfair Display", Georgia, serif;
+  --font-label: "Oswald", "Arial Narrow", sans-serif;
+  --font-body: "PT Sans", "Trebuchet MS", sans-serif;
+
+  /* Тени: жёсткие, без размытия */
+  --shadow-hard: 5px 5px 0 #000;
+  --shadow-hard-sm: 3px 3px 0 #000;
+
+  /* Срезанные углы */
+  --cut: 10px;
+
+  /* Анимация «штамп» */
+  --stamp: 180ms cubic-bezier(.3, 1.6, .5, 1);
+
+  /* Фактуры (SVG в data-URI) */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .6 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --speckle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.045' numOctaves='3' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .27 0 0 0 0 .15 0 0 0 -1.4 .9'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E");
+  --occult-map: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 1000' fill='none' stroke='%238da2c0' stroke-width='1.2'%3E%3Ccircle cx='500' cy='500' r='420'/%3E%3Ccircle cx='500' cy='500' r='300'/%3E%3Ccircle cx='500' cy='500' r='296'/%3E%3Cpath d='M500 200 676 743 214 407H786L324 743Z'/%3E%3Cpath d='M80 500H920M500 80V920M203 203 797 797M797 203 203 797'/%3E%3Ccircle cx='500' cy='80' r='14'/%3E%3Ccircle cx='920' cy='500' r='14'/%3E%3Ccircle cx='500' cy='920' r='14'/%3E%3Ccircle cx='80' cy='500' r='14'/%3E%3Ccircle cx='203' cy='203' r='8'/%3E%3Ccircle cx='797' cy='797' r='8'/%3E%3Ccircle cx='797' cy='203' r='8'/%3E%3Ccircle cx='203' cy='797' r='8'/%3E%3C/svg%3E");
+  --halftone: radial-gradient(circle, rgba(0, 0, 0, .28) 1.1px, transparent 1.5px) 0 0 / 7px 7px;
+  --hatch: repeating-linear-gradient(135deg, rgba(60, 44, 22, .10) 0 2px, transparent 2px 9px);
 }
 
-html { min-height: 100%; }
+/* ---------- Основа ---------- */
+html { min-height: 100%; background: var(--night-950); }
 body {
-  font-family: "Trebuchet MS", system-ui, sans-serif;
-  color: var(--ink);
-  background: radial-gradient(ellipse at 50% 35%, var(--bg-glow) 0%, var(--bg) 70%) fixed, var(--bg);
+  font-family: var(--font-body);
+  color: var(--cream);
   margin: 0;
   min-height: 100vh;
   overflow-x: hidden;
+  background: var(--occult-map) center / min(130vh, 130vw) no-repeat fixed, var(--night-950);
+}
+/* Приглушаем оккультную геометрию до едва заметной подложки и добавляем виньетку. */
+body::before {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background:
+    radial-gradient(ellipse at 50% 45%, transparent 35%, rgba(0, 0, 0, .7) 100%),
+    rgba(10, 12, 17, .9);
+}
+/* Зерно поверх всего интерфейса. */
+body::after {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 40;
+  background: var(--grain); opacity: .09; mix-blend-mode: overlay;
 }
 body > *:not(.hw-decor) { position: relative; z-index: 1; }
 
-h1, h2 {
-  font-family: "Rubik Wet Paint", "Creepster", "Trebuchet MS", cursive;
+h1, h2, .display {
+  font-family: var(--font-display);
   font-weight: 400;
-  letter-spacing: 2px;
-  color: var(--orange);
-  text-shadow: 0 0 12px rgba(255, 117, 24, 0.55), 0 2px 0 #000;
+  color: var(--cream);
+  text-transform: uppercase;
+  letter-spacing: .02em;
+  line-height: .95;
+  text-shadow: 3px 3px 0 #000;
 }
 h1 { font-size: 56px; margin: 8px 0 16px; }
-h2 { font-size: 36px; margin: 12px 0 8px; }
+h2 { font-size: 34px; margin: 12px 0 8px; }
 
+/* Мелкий капс над заголовком («JOINING THE FIGHT AS…») */
+.kicker {
+  font-family: var(--font-label); font-weight: 600;
+  text-transform: uppercase; letter-spacing: .14em;
+  font-size: 16px; color: var(--muted);
+}
+
+:focus-visible { outline: 3px solid var(--mint); outline-offset: 3px; }
+
+/* ---------- Поля ввода ---------- */
 input {
-  background: var(--surface);
-  color: var(--ink);
-  border: 2px solid var(--line);
-  border-radius: 8px;
-  outline: none;
+  font-family: var(--font-body);
+  background: var(--night-800);
+  color: var(--cream);
+  border: 2px solid #4a5468;
+  border-radius: 0;
+  box-shadow: inset 3px 3px 0 rgba(0, 0, 0, .45);
 }
-input::placeholder { color: var(--muted); }
-input:focus { border-color: var(--orange); box-shadow: 0 0 8px rgba(255, 117, 24, 0.5); }
+input::placeholder { color: #8b95a7; }
+input:focus { border-color: var(--mint); outline: none; }
+input:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
 
+/* ---------- Кнопки: срезанные углы, штамп ---------- */
 button {
-  background: var(--orange);
-  color: var(--on-orange);
-  border: none;
-  border-radius: 8px;
-  font-weight: 700;
+  font-family: var(--font-label); font-weight: 600;
+  text-transform: uppercase; letter-spacing: .06em;
+  background: var(--red);
+  color: var(--on-red);
+  border: 0;
+  border-radius: 0;
   cursor: pointer;
-  box-shadow: 0 3px 0 var(--orange-deep), 0 0 10px rgba(255, 117, 24, 0.35);
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+  box-shadow: inset 0 -4px 0 var(--red-deep), inset 0 0 0 2px rgba(0, 0, 0, .25);
+  transition: transform var(--stamp), filter 80ms;
 }
-button:hover:not(:disabled) { filter: brightness(1.1); }
-button:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--orange-deep); }
-
-.code {
-  font-family: "Rubik Wet Paint", "Creepster", "Trebuchet MS", cursive;
-  letter-spacing: 3px;
-  color: var(--orange);
-  text-shadow: 0 0 10px rgba(255, 117, 24, 0.6);
+button:hover:not(:disabled) { filter: brightness(1.12); transform: translateY(-1px); }
+button:active:not(:disabled) { transform: translateY(2px) scale(.98); box-shadow: inset 0 -1px 0 var(--red-deep), inset 0 0 0 2px rgba(0, 0, 0, .3); }
+/* Срезанные углы обрезали бы и рамку фокуса — на фокусе углы прямые. */
+button:focus-visible { clip-path: none; }
+button:disabled { cursor: default; }
+/* Вторичная кнопка — контурная. */
+button.ghost {
+  background: transparent; color: var(--cream);
+  box-shadow: inset 0 0 0 2px var(--cream);
 }
 
-/* ---------- Табло: темы строками, цены справа ---------- */
+/* Подтверждающая кнопка («Верно») — зелёная категория, тёмный текст. */
+button.ok { background: var(--green); color: var(--paper-ink); box-shadow: inset 0 -4px 0 #3f7a26, inset 0 0 0 2px rgba(0, 0, 0, .2); }
+
+/* ---------- Большая кнопка «Ответить» (игрок) ---------- */
+#buzz, .buzz {
+  --cut: 28px;
+  width: min(90vw, 440px); height: min(52vh, 440px);
+  font-family: var(--font-display); font-weight: 400;
+  font-size: clamp(40px, 12vw, 64px); letter-spacing: .02em;
+  color: var(--on-red);
+  text-shadow: 4px 4px 0 #000;
+  background: var(--halftone), linear-gradient(180deg, #d8392f 0%, var(--red) 55%, #a8251f 100%);
+  /* штампованная рамка: чёрная линия и светлая полоса внутри */
+  box-shadow: inset 0 0 0 3px #000, inset 0 0 0 9px rgba(255, 250, 242, .3), inset 0 -14px 0 var(--red-deep);
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none;
+}
+#buzz:disabled, .buzz:disabled {
+  color: #6c7689; text-shadow: none;
+  background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .04) 0 2px, transparent 2px 9px), #1a2130;
+  box-shadow: inset 0 0 0 3px #000, inset 0 0 0 9px #2a3446;
+}
+/* 1,5 с после показа вопроса кнопка «наливается» тыквенным снизу вверх. */
+#buzz.arming:disabled, .buzz.arming:disabled {
+  background: linear-gradient(var(--pumpkin), var(--pumpkin)) bottom / 100% 0% no-repeat, #1a2130;
+  animation: arm var(--arm-ms, 1500ms) linear forwards;
+}
+@keyframes arm { to { background-size: 100% 100%, auto; } }
+/* Этот игрок отвечает — золотая плашка, как «эксперт». */
+#buzz.answering, .buzz.answering {
+  color: var(--paper-ink); text-shadow: none;
+  background: var(--halftone), var(--gold);
+  box-shadow: inset 0 0 0 3px #000, inset 0 0 0 9px rgba(28, 21, 13, .35);
+  animation: buzz-stamp var(--stamp);
+}
+@keyframes buzz-stamp { 0% { transform: scale(1.08); } 60% { transform: scale(.97); } 100% { transform: none; } }
+
+/* ---------- Панель-пергамент ---------- */
+.panel {
+  position: relative;
+  color: var(--paper-ink);
+  background:
+    var(--speckle),
+    radial-gradient(ellipse at 18% 25%, rgba(110, 82, 40, .22), transparent 38%),
+    radial-gradient(ellipse at 85% 80%, rgba(110, 82, 40, .18), transparent 32%),
+    var(--paper-300);
+  border: 2px solid var(--paper-800);
+  outline: 1px solid var(--paper-800); outline-offset: -8px;
+  padding: 18px;
+  /* Надорванные углы. */
+  clip-path: polygon(calc(0% - 40px) 0, 94% 0, 95.5% 1.2%, 97% 0, 100% 2.5%, 100% 100%, 4% 100%, 2.5% 98.6%, 1% 100%, calc(0% - 40px) 100%);
+}
+/* Орнаментальные уголки внутри двойной рамки. */
+.panel::before {
+  content: ""; position: absolute; inset: 11px; pointer-events: none;
+  --c: var(--paper-800);
+  background:
+    linear-gradient(var(--c), var(--c)) top left / 16px 2px no-repeat,
+    linear-gradient(var(--c), var(--c)) top left / 2px 16px no-repeat,
+    linear-gradient(var(--c), var(--c)) top right / 16px 2px no-repeat,
+    linear-gradient(var(--c), var(--c)) top right / 2px 16px no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom left / 16px 2px no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom left / 2px 16px no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom right / 16px 2px no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom right / 2px 16px no-repeat;
+}
+/* Пулевое отверстие в правом верхнем углу. */
+.panel.holed::after {
+  content: ""; position: absolute; top: 34px; right: 26px; width: 30px; height: 30px; pointer-events: none;
+  background: radial-gradient(circle, #05070a 0 7px, #2a2014 8px 9px, rgba(70, 52, 28, .55) 10px 12px, transparent 13px);
+}
+.panel-hatch { background-image: var(--hatch); }
+/* Панели с жёсткой тенью: тень на обёртке, т.к. clip-path её обрезал бы. */
+.panel-wrap { filter: drop-shadow(6px 6px 0 #000); }
+
+/* Тёмная «экспертная» панель с золотой рамкой (аналог Tier 4). */
+.panel-dark {
+  position: relative;
+  background: var(--night-800);
+  color: var(--cream);
+  border: 2px solid var(--gold);
+  outline: 1px solid var(--gold); outline-offset: -7px;
+  box-shadow: var(--shadow-hard);
+  padding: 18px;
+}
+.panel-dark .caption { font-style: italic; color: var(--gold); font-family: var(--font-body); }
+
+/* ---------- Вывеска-баннер с лентами ---------- */
+.banner {
+  position: relative; display: inline-block;
+  background: var(--night-900);
+  color: var(--cream);
+  padding: 8px 46px 6px;
+  border: 2px solid var(--paper-800);
+  outline: 1px solid #3c3122; outline-offset: -6px;
+  box-shadow: var(--shadow-hard-sm);
+  text-align: center;
+}
+.banner::before, .banner::after {
+  /* хвосты ленты */
+  content: ""; position: absolute; top: 50%; width: 26px; height: 70%;
+  transform: translateY(-50%); background: var(--paper-800);
+}
+.banner::before { left: -26px; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 40% 50%); }
+.banner::after { right: -26px; clip-path: polygon(0 0, 100% 0, 60% 50%, 100% 100%, 0 100%); }
+.banner-title { font-family: var(--font-display); font-size: 30px; text-transform: uppercase; letter-spacing: .04em; line-height: 1; display: block; }
+.banner-sub { font-family: var(--font-label); font-weight: 600; font-size: 12px; letter-spacing: .3em; text-transform: uppercase; color: var(--pumpkin); display: block; margin-top: 3px; }
+
+/* ---------- Шильдик с ценой / очками: мята на тёмной плашке ---------- */
+.plate {
+  display: inline-block;
+  font-family: var(--font-label); font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--mint);
+  background: var(--night-900);
+  padding: .08em .45em .04em;
+  line-height: 1.1;
+  text-shadow: 0 0 10px rgba(124, 255, 214, .55);
+  box-shadow: inset 0 0 0 1px #2f3a4c, var(--shadow-hard-sm);
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+}
+.plate.neg { color: #ff8a80; text-shadow: 0 0 10px rgba(255, 90, 80, .45); }
+
+/* ---------- Эмблемы: красные круги с плакатными знаками ---------- */
+.emblems { display: flex; gap: 14px; }
+.emblem {
+  width: 46px; height: 46px; border-radius: 50%;
+  background: var(--red);
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, .35), var(--shadow-hard-sm);
+  display: grid; place-items: center;
+}
+.emblem svg { width: 64%; height: 64%; fill: #1a0a08; }
+
+/* ---------- Табло: пергамент, темы строками, цены справа ---------- */
+.board-panel { display: flex; flex-direction: column; gap: 12px; height: 100%; box-sizing: border-box; padding: 16px 18px 18px 30px; }
+.board-head { text-align: center; margin-top: -4px; }
 .board {
   display: grid;
-  grid-template-columns: minmax(0, 2.4fr) repeat(var(--cols), minmax(0, 1fr));
+  grid-template-columns: minmax(0, 2.2fr) repeat(var(--cols), minmax(0, 1fr));
   grid-auto-rows: 1fr;
-  gap: 4px;
+  gap: 6px;
   width: 100%;
+  flex: 1; min-height: 0;
 }
 .board-theme, .board-cell {
+  position: relative;
   display: flex; align-items: center; justify-content: center;
   text-align: center;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 6px 8px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.board-theme { color: var(--ink); font-weight: 700; justify-content: center; }
-.board-cell {
-  font-family: "Creepster", "Rubik Wet Paint", cursive;
-  color: var(--orange);
-  letter-spacing: 1px;
-  background: linear-gradient(180deg, #2a1608 0%, #1a0e06 100%);
-  text-shadow: 0 0 10px rgba(255, 117, 24, 0.45);
+/* Название темы — на тёмно-бежевой табличке, язычок цвета категории слева. */
+.board-theme {
+  background: var(--paper-600);
+  color: var(--paper-ink);
+  font-family: var(--font-label); font-weight: 700;
+  text-transform: uppercase; letter-spacing: .04em; line-height: 1.05;
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, .18), inset 0 -4px 0 rgba(0, 0, 0, .15);
+  padding: 6px 10px;
 }
-.board-cell.asked { background: var(--asked); border-color: #22160d; box-shadow: none; }
-.board-click .board-cell:not(.asked) { cursor: pointer; transition: background .15s, transform .15s; }
+.board-theme::before {
+  content: ""; position: absolute; left: -26px; top: 12%; bottom: 12%; width: 20px;
+  background: var(--cat, var(--gold));
+  clip-path: polygon(30% 0, 100% 0, 100% 100%, 30% 100%, 0 85%, 0 15%);
+  box-shadow: inset -3px 0 0 rgba(0, 0, 0, .25);
+}
+.board-theme.cat-0 { --cat: var(--gold); }
+.board-theme.cat-1 { --cat: var(--green); }
+.board-theme.cat-2 { --cat: var(--violet); }
+/* Плитка с ценой — как предмет в магазине. */
+.board-cell {
+  background: var(--paper-200);
+  box-shadow: inset 0 0 0 2px rgba(80, 60, 30, .25), inset 4px 4px 0 rgba(255, 255, 255, .25), inset -4px -4px 0 rgba(80, 60, 30, .18);
+}
+.board-cell .plate { font-size: 1em; }
+.board-cell.asked { background: var(--paper-500) var(--hatch); box-shadow: inset 0 0 0 2px rgba(60, 44, 22, .25); opacity: .55; }
+.board-click .board-cell:not(.asked) { cursor: pointer; transition: transform var(--stamp), box-shadow 80ms; }
 .board-click .board-cell:not(.asked):hover,
 .board-click .board-cell:not(.asked):focus-visible {
-  background: var(--surface-hover); outline: 2px solid var(--orange); transform: scale(1.03);
+  transform: translate(-2px, -3px);
+  box-shadow: inset 0 0 0 2px var(--red), 4px 5px 0 #000;
+  outline: none;
 }
 
-/* ---------- Карточки игроков (нижний ряд) ---------- */
-.players { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+/* ---------- Плитки игроков (нижний ряд) ---------- */
+.players { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; }
 .pcard {
-  display: flex; flex-direction: column; align-items: center; gap: 6px;
-  width: 150px; padding: 10px 8px 8px;
-  background: var(--surface);
-  border: 2px solid var(--line);
-  border-radius: 10px;
-  transition: background .2s, border-color .2s, box-shadow .2s;
+  position: relative;
+  display: flex; flex-direction: column;
+  width: 140px;
+  background: var(--paper-200) var(--speckle);
+  color: var(--paper-ink);
+  padding: 6px 6px 0;
+  box-shadow: inset 0 0 0 2px var(--paper-800), var(--shadow-hard-sm);
+  transition: transform var(--stamp);
 }
 .pcard-avatar {
-  width: 56px; height: 56px; border-radius: 50%;
-  display: flex; align-items: center; justify-content: center;
-  font-family: "Rubik Wet Paint", cursive; font-size: 30px;
-  color: var(--on-orange);
-  background: radial-gradient(circle at 40% 35%, #ffa04a, var(--orange) 55%, var(--orange-deep));
-  box-shadow: 0 0 10px rgba(255, 117, 24, .35);
+  position: relative;
+  aspect-ratio: 1; width: 100%;
+  display: grid; place-items: center;
+  font-family: var(--font-display); font-size: 54px; color: var(--cream);
+  background:
+    var(--halftone),
+    radial-gradient(circle at 50% 55%, var(--red) 0 38%, transparent 39%),
+    var(--navy);
+  text-shadow: 3px 3px 0 #000;
+  overflow: hidden;
 }
-.pcard-avatar.has-photo { background: #000; overflow: hidden; border: 2px solid var(--orange); box-sizing: border-box; }
-.pcard-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.pcard-name { font-weight: 700; font-size: 18px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pcard-avatar.has-photo { background: #000; }
+.pcard-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; filter: contrast(1.08) saturate(.9); }
+.pcard-name {
+  font-family: var(--font-label); font-weight: 700;
+  text-transform: uppercase; letter-spacing: .03em;
+  font-size: 17px; line-height: 1.15;
+  text-align: center;
+  background: var(--paper-600);
+  margin: 0 -6px; padding: 5px 6px 4px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+/* Счёт — мятная плашка в углу, как цена в магазине. */
 .pcard-score {
-  width: 100%; text-align: center; font-weight: 700; font-size: 20px;
-  background: #000; border-radius: 4px; padding: 2px 0; color: var(--ink);
+  position: absolute; top: -10px; left: -8px;
+  font-size: 20px;
+  font-family: var(--font-label); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--mint); background: var(--night-900); padding: 0 .4em; line-height: 1.3; text-shadow: 0 0 10px rgba(124, 255, 214, .55); box-shadow: inset 0 0 0 1px #2f3a4c, var(--shadow-hard-sm); }
+.pcard-score.neg { color: #ff8a80; text-shadow: 0 0 10px rgba(255, 90, 80, .45); }
+/* Отвечает — инвертированная тёмная плитка с золотой рамкой и курсивной подписью. */
+.pcard.answering {
+  background: var(--night-800); color: var(--cream);
+  box-shadow: inset 0 0 0 2px var(--gold), 0 0 0 3px #000, 0 0 22px rgba(227, 179, 65, .45), var(--shadow-hard-sm);
+  transform: translateY(-6px);
+  animation: stamp-in var(--stamp);
 }
-.pcard-score.neg { color: var(--blood); }
-.pcard.answering { background: #1f3a10; border-color: var(--slime); box-shadow: 0 0 18px var(--slime); }
-.pcard.answering .pcard-name { color: var(--slime); }
-.pcard.answering .pcard-avatar.has-photo { border-color: var(--slime); }
-.pcard.locked { opacity: .4; }
-.pcard.offline { filter: grayscale(1); opacity: .5; }
+.pcard.answering .pcard-name { background: var(--gold); color: var(--paper-ink); }
+.pcard.answering::after {
+  content: "отвечает"; position: absolute; top: -12px; right: -6px;
+  font-family: var(--font-body); font-style: italic; font-size: 14px;
+  color: var(--gold); background: var(--night-900); padding: 0 6px;
+  box-shadow: var(--shadow-hard-sm);
+}
+/* Неверно ответил — штамп «мимо». */
+.pcard.locked .pcard-avatar::after {
+  content: "мимо"; position: absolute;
+  font-family: var(--font-label); font-weight: 700; text-transform: uppercase; letter-spacing: .1em;
+  font-size: 22px; color: var(--red); background: rgba(243, 230, 207, .85);
+  border: 3px solid var(--red); padding: 0 8px; transform: rotate(-14deg);
+  text-shadow: none;
+}
+.pcard.offline { filter: grayscale(1); opacity: .45; }
 
-/* ---------- Вопрос: хэллоуинский шрифт, цвет проходит по буквам (таймер чтения) ---------- */
+@keyframes stamp-in {
+  0% { transform: scale(1.18); }
+  60% { transform: scale(.96); }
+  100% { transform: scale(1) translateY(-6px); }
+}
+
+/* ---------- Вопрос: декоративная антиква, цвет проходит по буквам (таймер чтения) ---------- */
 .scene-text {
-  font-family: "Rubik Wet Paint", "Creepster", "Trebuchet MS", cursive;
+  font-family: var(--font-display);
   font-weight: 400;
-  letter-spacing: 1px;
-  line-height: 1.35;
+  line-height: 1.22;
+  text-shadow: 3px 3px 0 #000;
 }
 .rd span {
-  color: var(--ink);
-  animation: rd-sweep 140ms ease-out forwards;
+  color: var(--cream);
+  animation: rd-sweep 120ms steps(2, end) forwards;
   animation-delay: calc(var(--i) * var(--step));
 }
-@keyframes rd-sweep { to { color: var(--orange); text-shadow: 0 0 12px rgba(255, 117, 24, .6); } }
+@keyframes rd-sweep { to { color: var(--pumpkin); } }
 .paused .rd span { animation-play-state: paused; }
+.question-price { font-family: var(--font-label); font-weight: 700; }
+
+/* ---------- Лобби: композиция экрана загрузки ---------- */
+/* Слева мелкий капс, крупное название, эмблемы и вход; справа плакат с диагональным разрезом. */
+.lobby { position: relative; flex: 1; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); min-height: 0; text-align: left; }
+.lobby-left { display: flex; flex-direction: column; justify-content: center; gap: 18px; padding: 56px 2vw 12px 6vw; min-width: 0; }
+.lobby-status { position: absolute; top: 4px; left: 8px; display: flex; align-items: center; gap: 10px; z-index: 2; }
+.lobby-status .emblem { width: 34px; height: 34px; }
+.lobby-status .plate { font-size: 18px; }
+.lobby-title { font-size: clamp(56px, 8.5vw, 150px); margin: 0; line-height: .9; }
+.lobby-join { display: flex; align-items: center; gap: 18px; padding: 16px 20px; max-width: 640px; box-sizing: border-box; }
+.lobby-qr { background: #fff; padding: 8px; line-height: 0; box-shadow: var(--shadow-hard-sm); flex: 0 0 auto; }
+.lobby-qr img { width: clamp(110px, 18vh, 200px); height: auto; image-rendering: pixelated; }
+.lobby-url { font-family: var(--font-label); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; font-size: clamp(14px, 1.4vw, 20px); color: var(--paper-ink); min-width: 0; }
+.lobby-url b { display: block; margin-top: 6px; font-family: var(--font-body); font-weight: 700; text-transform: none; letter-spacing: 0; font-size: clamp(18px, 2vw, 30px); color: var(--red-deep); overflow-wrap: anywhere; }
+.lobby-wait { font-family: var(--font-label); font-weight: 700; text-transform: uppercase; letter-spacing: .14em; font-size: clamp(18px, 2vw, 28px); color: var(--pumpkin); animation: stamp-pulse 2.4s steps(1) infinite; }
+@keyframes stamp-pulse { 0%, 80% { opacity: 1; } 90% { opacity: .55; } }
+.lobby-art { position: relative; min-width: 0; clip-path: polygon(24% 0, 100% 0, 100% 100%, 0 100%); }
+.lobby-art .noir-illustration { position: absolute; inset: 0; width: 100%; height: 100%; }
+.noir-bats { position: absolute; pointer-events: none; }
+.lobby > .noir-bats { width: 18vw; max-width: 300px; left: 46%; top: 6%; z-index: 2; }
+
+/* ---------- Плашка «Отвечает…» поверх вопроса ---------- */
+.splash {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 44%;
+  display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  background: var(--night-950);
+  border-top: 3px solid var(--red);
+  box-shadow: 0 -6px 0 #000;
+  text-align: left; overflow: hidden; z-index: 3;
+  animation: splash-in 220ms cubic-bezier(.3, 1.5, .5, 1);
+}
+.splash-left { display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 12px 2vw 12px 6vw; min-width: 0; }
+.splash-name { font-size: clamp(44px, 7vw, 120px); margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.splash-art {
+  position: relative; min-width: 0;
+  clip-path: polygon(22% 0, 100% 0, 100% 100%, 0 100%);
+  background: var(--halftone), radial-gradient(circle at 62% 55%, var(--red) 0 34%, transparent 35%), var(--navy);
+}
+.splash-avatar {
+  position: absolute; right: 8%; top: 50%; transform: translateY(-50%) rotate(-3deg);
+  height: 78%; aspect-ratio: 1;
+  display: grid; place-items: center;
+  font-family: var(--font-display); font-size: clamp(60px, 9vw, 160px); color: var(--cream); text-shadow: 4px 4px 0 #000;
+  box-shadow: 0 0 0 4px var(--cream), 0 0 0 7px #000, 8px 8px 0 7px #000;
+  background: var(--night-900);
+  overflow: hidden;
+}
+.splash-avatar img { width: 100%; height: 100%; object-fit: cover; filter: contrast(1.1) saturate(.85); }
+.splash-art .noir-bats { width: 60%; left: 4%; top: 6%; }
+@keyframes splash-in {
+  0% { transform: translateX(-6%) scaleY(.6); opacity: 0; }
+  70% { transform: translateX(1%) scaleY(1.03); opacity: 1; }
+  100% { transform: none; }
+}
 
 /* ---------- Формы ---------- */
-.form { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; }
-.form input, .form button { font-size: 18px; padding: 12px 16px; margin: 0; }
+.form { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; align-items: center; }
+.form input, .form button { font-size: 18px; padding: 12px 18px; margin: 0; }
 .form input { flex: 1 1 220px; min-width: 0; max-width: 360px; }
 
-#err { color: var(--blood); }
+#err { color: #ff8a80; font-family: var(--font-label); letter-spacing: .04em; }
 
-/* ---------- Декорации по краям ---------- */
+/* ---------- Декорации по краям (рисует halloween.js) ---------- */
 .hw-decor { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
 .hw-decor svg { position: absolute; display: block; }
 
-.hw-web { width: 220px; height: 220px; opacity: 0.55; }
+.hw-web { width: 220px; height: 220px; opacity: .28; }
 .hw-web.tl { top: 0; left: 0; }
 .hw-web.tr { top: 0; right: 0; transform: scaleX(-1); }
-.hw-web.bl { bottom: 0; left: 0; transform: scaleY(-1); width: 150px; height: 150px; opacity: 0.35; }
+.hw-web.bl { bottom: 0; left: 0; transform: scaleY(-1); width: 150px; height: 150px; opacity: .18; }
 
-.hw-spider { top: 0; width: 44px; animation: hw-dangle 5s ease-in-out infinite; transform-origin: top center; }
+.hw-spider { top: 0; width: 40px; animation: hw-dangle 5s steps(10) infinite; transform-origin: top center; }
 .hw-spider.s2 { animation-duration: 6.5s; animation-delay: -2s; }
 @keyframes hw-dangle {
   0%, 100% { transform: translateY(0) rotate(-3deg); }
   50% { transform: translateY(40px) rotate(3deg); }
 }
 
-.hw-bat { width: 64px; top: 40px; left: -80px; animation: hw-fly 16s linear infinite; }
-.hw-bat path { animation: hw-flap 0.35s ease-in-out infinite alternate; transform-origin: 32px 10px; }
-.hw-bat.b2 { width: 44px; top: 110px; animation-duration: 21s; animation-delay: -8s; }
-.hw-bat.b3 { width: 36px; top: 70px; animation-duration: 26s; animation-delay: -15s; }
+.hw-bat { width: 60px; top: 40px; left: -80px; animation: hw-fly 16s linear infinite; }
+.hw-bat path { animation: hw-flap .3s steps(2) infinite alternate; transform-origin: 32px 10px; }
+.hw-bat.b2 { width: 42px; top: 110px; animation-duration: 21s; animation-delay: -8s; }
+.hw-bat.b3 { width: 34px; top: 70px; animation-duration: 26s; animation-delay: -15s; }
 @keyframes hw-fly {
   0% { transform: translate(0, 0); }
   25% { transform: translate(28vw, 30px); }
@@ -182,34 +495,40 @@ button:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 v
   75% { transform: translate(84vw, 25px); }
   100% { transform: translate(calc(100vw + 160px), 0); }
 }
-@keyframes hw-flap { from { transform: scaleY(1); } to { transform: scaleY(0.45); } }
+@keyframes hw-flap { from { transform: scaleY(1); } to { transform: scaleY(.45); } }
 
-.hw-zombie { left: 0; bottom: 0; width: 190px; animation: hw-rise 4s ease-in-out infinite alternate; }
+.hw-zombie { left: 0; bottom: 0; width: 180px; animation: hw-rise 4s steps(8) infinite alternate; }
 @keyframes hw-rise { from { transform: translateY(14px) rotate(-2deg); } to { transform: translateY(0) rotate(2deg); } }
 
-.hw-vampire { right: 0; bottom: 0; width: 190px; }
+.hw-vampire { right: 0; bottom: 0; width: 180px; }
 .hw-vampire .eye { animation: hw-blink 5s infinite; transform-origin: center; transform-box: fill-box; }
-@keyframes hw-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+@keyframes hw-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
 
-/* На телефоне игрока декорации поменьше, чтобы не мешали кнопке. */
+/* ---------- Телефоны ---------- */
 @media (max-width: 600px) {
   .hw-web { width: 130px; height: 130px; }
-  .hw-zombie, .hw-vampire { width: 110px; opacity: 0.85; }
-  .hw-bat { width: 40px; }
-  .hw-spider { width: 30px; }
+  .hw-zombie, .hw-vampire { width: 104px; opacity: .85; }
+  .hw-bat { width: 38px; }
+  .hw-spider { width: 28px; }
   h1 { font-size: 40px; }
   .form { flex-direction: column; align-items: stretch; }
   .form input, .form button { flex: 0 0 auto; max-width: none; width: 100%; box-sizing: border-box; font-size: 18px; }
-  .pcard { width: 104px; padding: 6px; gap: 4px; }
-  .pcard-avatar { width: 38px; height: 38px; font-size: 20px; }
-  .pcard-avatar.has-photo { background: #000; overflow: hidden; border: 2px solid var(--orange); box-sizing: border-box; }
-.pcard-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.pcard-name { font-size: 14px; }
-  .pcard-score { font-size: 16px; }
+  .pcard { width: 92px; padding: 4px 4px 0; }
+  .pcard-avatar { font-size: 34px; }
+  .pcard-name { font-size: 13px; margin: 0 -4px; }
+  .pcard-score { font-size: 15px; }
+  .board-panel { padding: 12px 10px 12px 22px; }
   .board { gap: 3px; }
-  .board-theme, .board-cell { padding: 4px; border-radius: 4px; }
+  .board-theme { padding: 4px; }
+  .board-theme::before { left: -18px; width: 14px; }
+  .banner { padding: 6px 30px 4px; }
+  .banner-title { font-size: 22px; }
+  .lobby { grid-template-columns: 1fr; }
+  .lobby-art { display: none; }
+  .lobby-left { padding: 48px 8px 8px; }
+  .splash { grid-template-columns: 1fr 40%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hw-decor * { animation: none !important; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }

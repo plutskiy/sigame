@@ -12,56 +12,39 @@
     min-height: 100vh; min-height: 100dvh;
     display: flex; flex-direction: column; align-items: center;
   }
-  #join { width: 100%; max-width: 420px; }
-  body.joined #join { display: none; }
+  h1 { margin-bottom: 4px; }
+  .kicker.sub { margin-bottom: 18px; }
+  /* Форма входа — на пергаменте. */
+  #join { width: 100%; max-width: 440px; }
+  #join .panel { flex-direction: column; align-items: stretch; padding: 22px; }
+  #join input, #join button { width: 100%; max-width: none; box-sizing: border-box; flex: 0 0 auto; }
+  body.joined #join, body.joined .kicker.sub { display: none; }
   body:not(.joined) #game { display: none; }
   #game { width: 100%; flex: 1; display: flex; flex-direction: column; align-items: center; }
 
-  .score { font-size: 28px; margin-top: 8px; color: var(--orange); font-weight: 700; }
+  /* Аватарка: квадрат-плакат с рамкой — в форме входа и в игре (нажать, чтобы сменить). */
+  .avatar-pick { display: flex; align-items: center; gap: 14px; cursor: pointer; text-align: left; font-size: 15px; color: var(--paper-ink); }
+  .avatar-pick .pcard-avatar, .me .pcard-avatar { width: 64px; height: 64px; font-size: 32px; flex: 0 0 auto; box-shadow: 0 0 0 3px var(--paper-ink), var(--shadow-hard-sm); }
+  .avatar-pick b { font-family: var(--font-label); text-transform: uppercase; letter-spacing: .06em; display: block; }
+  .me { display: flex; align-items: center; gap: 14px; margin-top: 6px; }
+  .me .pcard-avatar { box-shadow: 0 0 0 3px var(--cream), 0 0 0 5px #000, var(--shadow-hard-sm); cursor: pointer; }
+  .score { font-family: var(--font-display); font-size: 30px; text-transform: uppercase; text-shadow: 3px 3px 0 #000; }
 
-  #buzz {
-    width: min(90vw, 440px); height: min(52vh, 440px); margin-top: 24px;
-    font-family: "Rubik Wet Paint", cursive; font-size: clamp(36px, 11vw, 56px);
-    border-radius: 42% 42% 38% 38% / 48% 48% 34% 34%;
-    background:
-      repeating-linear-gradient(90deg, rgba(0,0,0,0) 0 18%, rgba(122,42,6,.35) 18% 20%),
-      radial-gradient(circle at 50% 35%, #ffa04a 0%, var(--orange) 45%, var(--orange-deep) 100%);
-    color: var(--on-orange);
-    box-shadow: 0 8px 0 #7a2a06, 0 0 40px rgba(255,117,24,.5);
-    touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none;
-  }
-  #buzz:disabled { background: repeating-linear-gradient(90deg, rgba(0,0,0,0) 0 18%, rgba(0,0,0,.3) 18% 20%), #2a1d14; color: #6b5848; box-shadow: 0 8px 0 #140d08; cursor: default; }
-  /* 1,5 с после показа вопроса: кнопка «наливается» снизу вверх и только потом загорается. */
-  #buzz.arming:disabled {
-    background:
-      linear-gradient(var(--orange-deep), var(--orange-deep)) bottom / 100% 0% no-repeat,
-      #2a1d14;
-    animation: arm var(--arm-ms, 1500ms) linear forwards;
-  }
-  @keyframes arm { to { background-size: 100% 100%, auto; } }
-  #buzz.answering { background: repeating-linear-gradient(90deg, rgba(0,0,0,0) 0 18%, rgba(30,70,10,.35) 18% 20%), var(--slime); color: var(--on-orange); box-shadow: 0 8px 0 #4f8a22, 0 0 40px var(--slime); }
-
-  /* Аватарка: кружок-кнопка в форме входа и в игре. */
-  .avatar-pick { display: flex; align-items: center; gap: 12px; justify-content: center; cursor: pointer; color: var(--muted); font-size: 16px; }
-  .avatar-pick .pcard-avatar { width: 64px; height: 64px; font-size: 32px; flex: 0 0 auto; }
-  .avatar-pick input { display: none; }
-  #err.waiting { color: var(--orange); font-size: 20px; margin-top: 8px; }
-  .me { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
-  .me .pcard-avatar { width: 56px; height: 56px; font-size: 28px; cursor: pointer; }
-  .me .score { margin-top: 0; }
-  @media (max-width: 600px) { .avatar-pick { justify-content: flex-start; } }
+  #buzz { margin-top: 26px; }
+  #err.waiting { color: var(--pumpkin); font-size: 20px; margin-top: 14px; text-transform: uppercase; letter-spacing: .12em; }
 </style>
 </head>
 <body>
   <h1>Игрок</h1>
-  <div id="join" class="form">
+  <div class="kicker sub">Вступаешь в игру как…</div>
+  <div id="join" class="panel-wrap"><div class="panel form">
     <input id="name" placeholder="Твоё имя" autocomplete="nickname" maxlength="24" enterkeyhint="go">
     <label class="avatar-pick">
       <span id="joinAvatar"></span>
-      <span id="joinAvatarHint">Аватарка (необязательно) — нажми, чтобы выбрать фото</span>
+      <span id="joinAvatarHint"><b>Аватарка</b>необязательно — нажми, чтобы выбрать фото</span>
     </label>
     <button class="join" onclick="joinGame()">Войти</button>
-  </div>
+  </div></div>
   <input id="avatarFile" type="file" accept="image/*" hidden>
 
   <div id="err"></div>
@@ -106,7 +89,7 @@
 
     function onError(msg) {
       if (msg === NO_GAME || msg === "game not found") {
-        document.getElementById("err").textContent = "Ждём ведущего… 🦇";
+        document.getElementById("err").textContent = "Ждём ведущего…";
         document.getElementById("err").classList.add("waiting");
         document.body.classList.remove("joined");
         const saved = savedGame.get("player");

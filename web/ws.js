@@ -90,21 +90,28 @@ function questionKey(g) {
 }
 
 // Табло: строка на тему — название слева, цены справа (как в оригинальной «Своей игре»).
+// Оформлено как панель-пергамент с вывеской раунда; у темы — язычок цвета
+// категории (золото / зелёный / фиолетовый по кругу), цена — на шильдике.
 // clickable — для ведущего: клик по цене открывает вопрос.
 function boardHtml(g, clickable) {
   const themes = g.round.themes;
   const cols = Math.max(1, ...themes.map(t => t.questions.length));
-  let html = `<div class="board${clickable ? " board-click" : ""}" style="--cols:${cols};--rows:${themes.length}">`;
+  let html = `<div class="panel-wrap board-wrap"><div class="panel holed board-panel">
+    <div class="board-head"><span class="banner">
+      <span class="banner-title">${escapeHtml(g.round.name)}</span>
+      ${g.packName ? `<span class="banner-sub">${escapeHtml(g.packName)}</span>` : ""}
+    </span></div>
+    <div class="board${clickable ? " board-click" : ""}" style="--cols:${cols};--rows:${themes.length}">`;
   themes.forEach((t, ti) => {
-    html += `<div class="board-theme">${escapeHtml(t.name)}</div>`;
+    html += `<div class="board-theme cat-${ti % 3}">${escapeHtml(t.name)}</div>`;
     for (let qi = 0; qi < cols; qi++) {
       const q = t.questions[qi];
       if (!q || q.asked) { html += `<div class="board-cell asked"></div>`; continue; }
-      const pick = clickable ? ` role="button" tabindex="0" onclick="ws.selectQuestion(${g.currentRound},${ti},${qi})"` : "";
-      html += `<div class="board-cell"${pick}>${q.price}</div>`;
+      const pick = clickable ? ` role="button" tabindex="0" aria-label="${escapeHtml(t.name)}, ${q.price}" onclick="ws.selectQuestion(${g.currentRound},${ti},${qi})"` : "";
+      html += `<div class="board-cell"${pick}><span class="plate">${q.price}</span></div>`;
     }
   });
-  return html + "</div>";
+  return html + "</div></div></div>";
 }
 
 // Нижний ряд карточек игроков.

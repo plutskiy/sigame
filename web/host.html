@@ -6,59 +6,63 @@
 <title>Своя игра — ведущий</title>
 <link rel="stylesheet" href="halloween.css">
 <style>
-  body { padding: 16px 16px 210px; box-sizing: border-box; }
-  .setup { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+  body { padding: 16px 16px 200px; box-sizing: border-box; }
+  h1 { margin-top: 4px; }
+  /* Панель настройки — пергамент. */
+  .setup { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; max-width: 980px; }
   .setup .form { justify-content: flex-start; width: 100%; }
-  .code-line { font-size: 18px; }
-  .code-line { display: none; color: var(--muted); }
+  .code-line { display: none; font-size: 17px; color: var(--paper-ink); }
   body.created .code-line { display: block; }
-  #joinUrl { color: var(--orange); word-break: break-all; }
+  .code-line .kicker { color: var(--paper-ink); display: block; margin-bottom: 4px; }
+  #joinUrl { color: var(--red-deep); word-break: break-all; }
   /* Игра создана — форма не нужна; игра началась — не нужна и кнопка «Старт». */
   body.created .setup .form, body.started #start { display: none; }
-  #newGame { display: none; margin-left: 12px; font-size: 14px; padding: 6px 12px; background: transparent; color: var(--muted); border: 1px solid var(--line); box-shadow: none; vertical-align: middle; }
+  #newGame { display: none; margin-left: 12px; font-size: 13px; padding: 6px 12px; color: var(--paper-ink); box-shadow: inset 0 0 0 2px var(--paper-ink); vertical-align: middle; }
   body.created #newGame { display: inline-block; }
+  #start { font-size: 20px; padding: 12px 30px; }
 
-  #board { margin-top: 16px; }
+  #board { margin-top: 18px; }
+  #board .board-wrap { padding-left: 8px; }
   #board .board { min-height: 40vh; }
-  .board-theme { font-size: clamp(12px, 1.6vw, 22px); }
-  .board-cell { font-size: clamp(16px, 2.6vw, 36px); min-height: 48px; }
+  .board-theme { font-size: clamp(12px, 1.4vw, 20px); }
+  .board-cell { font-size: clamp(16px, 2.4vw, 34px); min-height: 52px; }
 
-  #players { margin-top: 16px; }
+  #players { margin-top: 26px; }
 
-  .question { margin-top: 16px; padding: 16px; background: rgba(0,0,0,.35); border: 1px solid var(--line); border-radius: 10px; }
-  .question-price { font-family: "Creepster", cursive; color: var(--muted); font-size: 22px; }
-  .scene-text { font-size: clamp(20px, 2.4vw, 30px); margin: 8px 0; }
-  img.scene, video.scene { max-width: 100%; max-height: 40vh; border: 2px solid var(--orange-deep); border-radius: 8px; }
-  .answer { font-size: 22px; margin: 12px 0; color: var(--slime); }
-  .judge { display: flex; gap: 10px; flex-wrap: wrap; }
-  .judge button { font-size: 20px; padding: 12px 22px; }
-  .judge button:first-child { background: var(--slime); box-shadow: 0 3px 0 #4f8a22; }
-  .judge button:last-child { background: var(--blood); box-shadow: 0 3px 0 #9e1f1f; }
+  /* Открытый вопрос — тёмная «экспертная» панель. */
+  .question { margin-top: 18px; text-align: left; }
+  .question-head { display: flex; align-items: center; gap: 12px; }
+  .question-price { font-size: 26px; }
+  .scene-text { font-size: clamp(20px, 2.4vw, 30px); margin: 10px 0; }
+  img.scene, video.scene { max-width: 100%; max-height: 40vh; border: 4px solid var(--paper-300); outline: 2px solid #000; }
+  .answer { margin: 14px 0; font-size: 22px; color: var(--cream); }
+  .answer .kicker { color: var(--green); margin-right: 8px; }
+  .judge { display: flex; gap: 12px; flex-wrap: wrap; }
+  .judge button { font-size: 20px; padding: 12px 26px; }
 
   @media (max-width: 600px) {
     body { padding-bottom: 130px; }
     .setup { align-items: stretch; }
-    .code-line { text-align: center; }
-    #start { width: 100%; font-size: 18px; padding: 12px; }
+    #start { width: 100%; }
     #board .board { min-height: 0; }
     .board { grid-template-columns: minmax(0, 1.6fr) repeat(var(--cols), minmax(0, 1fr)); }
-    .board-theme { font-size: 11px; }
-    .board-cell { font-size: 16px; min-height: 40px; }
+    .board-theme { font-size: 10px; }
+    .board-cell { font-size: 15px; min-height: 40px; }
     .judge button { flex: 1; }
   }
 </style>
 </head>
 <body>
   <h1>Ведущий</h1>
-  <div class="setup">
+  <div class="panel-wrap"><div class="panel holed setup">
     <div class="form">
       <input id="pack" placeholder="Имя пака (например halloween)" value="halloween">
       <button onclick="createGame()">Создать игру</button>
     </div>
-    <div class="code-line">Игроки заходят на <b id="joinUrl"></b>, табло — на /display.html
+    <div class="code-line"><span class="kicker">Игра создана</span>Игроки заходят на <b id="joinUrl"></b>, табло — на /display.html
       <button id="newGame" class="ghost" onclick="newGame()">Новая игра</button></div>
-    <button id="start" onclick="ws.start()" style="font-size:18px;padding:10px 22px">Старт</button>
-  </div>
+    <button id="start" onclick="ws.start()">Старт</button>
+  </div></div>
 
   <div id="err"></div>
   <div id="board"></div>
@@ -124,8 +128,8 @@
       const key = questionKey(g);
       if (key !== shownKey) {
         shownKey = key;
-        el.innerHTML = `<div class="question">
-          <div class="question-price">${g.current.price}</div>
+        el.innerHTML = `<div class="question panel-dark">
+          <div class="question-head"><span class="question-price plate">${g.current.price}</span><span class="caption">вопрос открыт</span></div>
           <div id="scenes">${readingScenesHtml(g.current.scenes)}</div>
           <div id="controls"></div>
         </div>`;
@@ -133,11 +137,11 @@
       el.classList.toggle("paused", g.state === "answering");
 
       let html = "";
-      if (g.current.answer) html += `<div class="answer">Ответ: ${escapeHtml(g.current.answer)}</div>`;
+      if (g.current.answer) html += `<div class="answer"><span class="kicker">Ответ</span>${escapeHtml(g.current.answer)}</div>`;
       if (g.state === "answering") {
         html += `<div class="judge">
-          <button onclick="ws.judge(true)">✅ Верно</button>
-          <button onclick="ws.judge(false)">❌ Неверно</button>
+          <button class="ok" onclick="ws.judge(true)">Верно</button>
+          <button onclick="ws.judge(false)">Неверно</button>
         </div>`;
       }
       document.getElementById("controls").innerHTML = html;
