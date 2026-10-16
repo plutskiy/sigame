@@ -75,13 +75,18 @@ func playerURLs() []string {
 	if err != nil {
 		return nil
 	}
-	var urls []string
+	var urls, urls192 []string
 	for _, a := range addrs {
 		ipnet, ok := a.(*net.IPNet)
 		if !ok || ipnet.IP.IsLoopback() || ipnet.IP.To4() == nil || !ipnet.IP.IsPrivate() {
 			continue
 		}
-		urls = append(urls, "http://"+ipnet.IP.String()+port+"/player.html")
+		url := "http://" + ipnet.IP.String() + port + "/player.html"
+		if ipnet.IP.To4()[0] == 192 {
+			urls192 = append(urls192, url)
+		} else {
+			urls = append(urls, url)
+		}
 	}
-	return urls
+	return append(urls192, urls...)
 }
