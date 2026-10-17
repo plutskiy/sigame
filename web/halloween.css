@@ -648,6 +648,7 @@ body > .bat-swarm { position: fixed; inset: 0; z-index: 60; pointer-events: none
 
 /* ---------- Казино: игровой автомат вопроса-казино (casino.js) ---------- */
 .casino {
+  position: relative; isolation: isolate; overflow: hidden;
   display: flex; flex-direction: column; align-items: center; gap: 12px;
   width: 100%; text-align: center; color: var(--cream);
   --reel: clamp(84px, min(13vw, 21vh), 220px);
@@ -708,8 +709,57 @@ body > .bat-swarm { position: fixed; inset: 0; z-index: 60; pointer-events: none
 .casino-stamp.win { background: var(--gold); color: var(--paper-ink); }
 .casino-stamp.lose { background: var(--red); color: var(--on-red); }
 @keyframes casino-stamp { 0% { transform: scale(2) rotate(-8deg); opacity: 0; } 100% { transform: rotate(-3deg); opacity: 1; } }
-/* Джекпот: барабаны вспыхивают золотом. */
-.casino.jackpot .reel { animation: reel-win .5s ease-in-out 3 alternate; }
+/* Джекпот: барабаны вспыхивают золотом, корпус трясётся, огоньки мигают
+   быстро и в два цвета, по штампу пробегает блик. */
+.casino.jackpot .reel { animation: reel-win .35s ease-in-out 8 alternate; }
+.casino.jackpot .casino-cabinet { animation: cabinet-shake .6s cubic-bezier(.36, .07, .19, .97) 2; }
+@keyframes cabinet-shake {
+  10%, 90% { transform: translate(-2px, 0) rotate(-.3deg); }
+  20%, 80% { transform: translate(4px, -2px) rotate(.4deg); }
+  30%, 50%, 70% { transform: translate(-6px, 2px) rotate(-.6deg); }
+  40%, 60% { transform: translate(6px, -1px) rotate(.6deg); }
+}
+.casino.jackpot .casino-cabinet::before,
+.casino.jackpot .casino-cabinet::after { animation-duration: .18s; filter: drop-shadow(0 0 4px var(--gold)); }
+.casino.jackpot .casino-cabinet::after { background-image: radial-gradient(circle, var(--mint) 0 2.5px, transparent 3.5px); }
+.casino-stamp.win { position: relative; overflow: hidden; font-size: 2em; box-shadow: var(--shadow-hard-sm), 0 0 30px rgba(227, 179, 65, .8); }
+.casino-stamp.win::after { /* блик */
+  content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 40%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .75), transparent);
+  transform: translateX(-120%); animation: stamp-shine 1.4s ease-in-out .5s infinite;
+}
+@keyframes stamp-shine { 60%, 100% { transform: translateX(320%); } }
+.casino-prize { font-variant-numeric: tabular-nums; }
+
+/* Фейерверк джекпота поверх всего экрана (casino.js → celebrate). */
+body > .jackpot-fx { position: fixed; inset: 0; z-index: 58; pointer-events: none; overflow: hidden; }
+.fx-flash {
+  position: absolute; inset: 0;
+  background: radial-gradient(circle at 50% 45%, rgba(255, 236, 170, .95), rgba(227, 179, 65, .55) 35%, transparent 70%);
+  opacity: 0; animation: fx-flash .9s ease-out;
+}
+@keyframes fx-flash { 12% { opacity: 1; } 100% { opacity: 0; } }
+/* Лучи за автоматом: широкий «веер», вращается и гаснет. */
+.fx-rays {
+  position: absolute; width: 130vmax; height: 130vmax; margin: -65vmax 0 0 -65vmax;
+  background: center / 100% 100% no-repeat; /* текстура — из casino.js */
+  animation: fx-rays 4.2s linear both; z-index: -1; pointer-events: none; will-change: transform, opacity;
+}
+@keyframes fx-rays {
+  0% { opacity: 0; transform: rotate(0) scale(.6); }
+  12% { opacity: 1; }
+  75% { opacity: .9; }
+  100% { opacity: 0; transform: rotate(80deg) scale(1.05); }
+}
+.jackpot-fx i { position: absolute; left: 0; top: 0; will-change: transform; }
+/* Монета: золотой диск с ободком и бликом (без картинок). */
+.fx-coin {
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff6c8 0 12%, #ffd75e 22%, #e3b341 55%, #a8650f 100%);
+  box-shadow: inset 0 0 0 2px #7a4a0b, inset 0 0 0 4px #ffd75e;
+}
+.fx-emblem img { width: 100%; height: 100%; object-fit: contain; }
+
 @keyframes reel-win { to { box-shadow: inset 0 0 0 3px #000, inset 0 0 0 6px var(--gold), 0 0 34px 6px rgba(227, 179, 65, .9); } }
 .casino.lost .reel-cell img { filter: grayscale(.7) brightness(.8); }
 .casino-actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }

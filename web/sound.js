@@ -42,13 +42,15 @@
   }
 
   let noiseBuf = null;
+  function makeNoise() {
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 0.5, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    return noiseBuf;
+  }
   // Короткий шум через фильтр — щелчки, удары, звон монет.
   function noise(t, dur, vol, filterType, freq) {
-    if (!noiseBuf) {
-      noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 0.5, ctx.sampleRate);
-      const d = noiseBuf.getChannelData(0);
-      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    }
+    if (!noiseBuf) makeNoise();
     const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
     s.buffer = noiseBuf;
     f.type = filterType; f.frequency.value = freq;
@@ -59,6 +61,80 @@
   }
 
   const note = (n) => 440 * Math.pow(2, (n - 69) / 12); // MIDI-номер -> Гц
+
+  // Шина с реверберацией: смесь сухого звука и «зала» (импульс — затухающий
+  // шум, генерируется один раз). mix — доля «зала».
+  let irBuf = null;
+  function wet(mix) {
+    if (!irBuf) {
+      const len = ctx.sampleRate * 2.2;
+      irBuf = ctx.createBuffer(2, len, ctx.sampleRate);
+      for (let ch = 0; ch < 2; ch++) {
+        const d = irBuf.getChannelData(ch);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+      }
+    }
+    const input = ctx.createGain(), conv = ctx.createConvolver(), send = ctx.createGain();
+    conv.buffer = irBuf;
+    send.gain.value = mix;
+    input.connect(out);
+    input.connect(send).connect(conv).connect(out);
+    return input;
+  }
+
+  // Медь: на каждую ноту три чуть расстроенных «пилы» через фильтр, который
+  // раскрывается на атаке (характерное «вау» духовых); vibrato — дрожание.
+  function brass(notes, t, dur, vol, dest, vibrato) {
+    const f = ctx.createBiquadFilter(), g = ctx.createGain();
+    f.type = "lowpass"; f.Q.value = 2;
+    f.frequency.setValueAtTime(500, t);
+    f.frequency.exponentialRampToValueAtTime(4200, t + 0.06);
+    f.frequency.exponentialRampToValueAtTime(1900, t + Math.min(dur, 0.5));
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(1, t + 0.03);
+    g.gain.setValueAtTime(1, t + dur * 0.7);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    f.connect(g).connect(dest || out);
+    let lfo = null;
+    if (vibrato) {
+      lfo = ctx.createOscillator();
+      lfo.frequency.value = 5.5;
+      lfo.start(t + 0.35); lfo.stop(t + dur);
+    }
+    for (const n of notes) {
+      for (const det of [-9, 0, 8]) {
+        const o = ctx.createOscillator(), og = ctx.createGain();
+        o.type = "sawtooth";
+        o.frequency.value = note(n);
+        o.detune.value = det;
+        if (lfo) { const d = ctx.createGain(); d.gain.value = 14; lfo.connect(d).connect(o.detune); }
+        og.gain.value = vol / 3;
+        o.connect(og).connect(f);
+        o.start(t); o.stop(t + dur + 0.02);
+      }
+    }
+  }
+
+  // Колокольчик: чистый тон с быстрой атакой и долгим хвостом, pan — -1..1.
+  function bell(freq, t, dur, vol, dest, pan) {
+    const p = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain();
+    if (p.pan) p.pan.value = pan || 0;
+    p.connect(dest || out);
+    tone("sine", freq, t, dur, vol, p);
+  }
+
+  // Удар: басовый «бум» и тарелка.
+  function boom(t, v, dest) {
+    tone("sine", [120, 38], t, 0.45, 0.7 * v, dest);
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = noiseBuf || makeNoise();
+    f.type = "highpass"; f.frequency.value = 5200;
+    g.gain.setValueAtTime(0.22 * v, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
+    s.loop = true;
+    s.connect(f).connect(g).connect(dest || out);
+    s.start(t); s.stop(t + 1.65);
+  }
 
   // ---------- Звуки ----------
 
@@ -94,18 +170,28 @@
       tone("sine", [220 + i * 40, 70], t, 0.16, 0.55 * v);
       noise(t, 0.05, 0.3 * v, "bandpass", 1800);
     },
-    // Джекпот: фанфара-арпеджио, аккорд и звон монет.
+    // Джекпот: удар с тарелкой, «та-да-да» медью, большой медный аккорд с
+    // вибрато, восходящий перезвон и монеты, рассыпающиеся по стерео, — всё
+    // с реверберацией, чтобы звучало широко, как в зале казино.
     jackpot(t, v) {
-      [72, 76, 79, 84, 88, 91].forEach((n, i) => {
-        tone("square", note(n), t + i * 0.08, 0.22, 0.09 * v);
-        tone("triangle", note(n), t + i * 0.08, 0.3, 0.12 * v);
-      });
-      [84, 88, 91, 96].forEach((n) => tone("triangle", note(n), t + 0.5, 1.4, 0.08 * v));
-      for (let i = 0; i < 26; i++) {
-        const at = t + 0.5 + Math.random() * 1.4;
-        tone("sine", 2600 + Math.random() * 2200, at, 0.09, 0.05 * v);
-        noise(at, 0.03, 0.05 * v, "highpass", 6000);
+      const bus = wet(0.35);
+      boom(t, v, bus);
+      [72, 76, 79].forEach((n, i) => brass([n], t + i * 0.11, 0.1, 0.11 * v, bus));
+      boom(t + 0.36, v * 0.8, bus);
+      brass([48, 60, 64, 67, 72, 76, 79], t + 0.36, 1.7, 0.13 * v, bus, true);
+      tone("triangle", note(36), t + 0.36, 1.7, 0.22 * v, bus);
+      // Перезвон вверх по пентатонике.
+      [84, 86, 88, 91, 93, 96, 98, 100, 103, 105, 108].forEach((n, i) =>
+        bell(note(n), t + 0.4 + i * 0.05, 0.6, 0.06 * v, bus, (i % 2 ? 1 : -1) * 0.5));
+      // Монеты: по две частоты (звон), каждая в своей точке стерео.
+      for (let i = 0; i < 44; i++) {
+        const at = t + 0.55 + Math.pow(Math.random(), 0.8) * 2.2;
+        const f = 2400 + Math.random() * 2600, pan = Math.random() * 2 - 1;
+        bell(f, at, 0.14, 0.09 * v, bus, pan);
+        bell(f * 2.76, at, 0.08, 0.035 * v, bus, pan);
       }
+      // Финальный «блеск»: высокий аккорд-колокол.
+      [96, 100, 103, 108].forEach((n) => bell(note(n), t + 2.1, 1.3, 0.05 * v, bus, 0));
     },
     // Проигрыш: «грустный тромбон» — четыре ноты вниз, последняя с вибрато.
     lose(t, v) {

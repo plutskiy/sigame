@@ -22,6 +22,42 @@
   const rnd = () => Math.floor(Math.random() * SYMBOLS.length);
   const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+  // Текстура лучей рисуется один раз: веер золотых полос, гаснущих к краю.
+  // Вращать готовую картинку дешевле, чем CSS-градиент с маской.
+  let raysUrl = null;
+  function raysTexture() {
+    if (raysUrl) return raysUrl;
+    const S = 512, c = document.createElement("canvas");
+    c.width = c.height = S;
+    const g = c.getContext("2d");
+    g.translate(S / 2, S / 2);
+    g.fillStyle = "rgba(255, 214, 102, .38)";
+    for (let a = 0; a < 360; a += 20) {
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.arc(0, 0, S, (a * Math.PI) / 180, ((a + 7) * Math.PI) / 180);
+      g.fill();
+    }
+    g.globalCompositeOperation = "destination-in";
+    const fade = g.createRadialGradient(0, 0, 0, 0, 0, S / 2);
+    fade.addColorStop(0, "#000"); fade.addColorStop(0.4, "rgba(0,0,0,.6)"); fade.addColorStop(1, "transparent");
+    g.fillStyle = fade;
+    g.fillRect(-S / 2, -S / 2, S, S);
+    raysUrl = c.toDataURL();
+    return raysUrl;
+  }
+
+  // Счётчик выигрыша: число бежит от 0 до to за ms.
+  function countUp(el, to, ms) {
+    const start = performance.now();
+    const step = (now) => {
+      const k = Math.min(1, (now - start) / ms);
+      el.textContent = "+" + Math.round(to * (1 - Math.pow(1 - k, 3)));
+      if (k < 1 && el.isConnected) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
   // Барабан в покое: символ s по центру окна и случайные соседи сверху и снизу.
   function restStrip(strip, s) {
     strip.dataset.symbol = s;
@@ -39,6 +75,8 @@
       this.spinningUntil = 0; // до какого момента крутятся барабаны
       this.timer = null;
       this.offerSounded = false;
+      this.celebrated = false; // фейерверк джекпота уже был
+      this.resultKey = "";     // что сейчас в строке результата (чтобы не перезапускать штамп)
 
       el.innerHTML = `<div class="casino casino-${role}">
         <div class="casino-head">
@@ -82,6 +120,7 @@
       if (this.shown < 0) {
         if (n) c.spins[n - 1].forEach((s, i) => restStrip(this.strips[i], s));
         this.shown = n;
+        this.celebrated = c.won; // открыли страницу уже после джекпота — без фейерверка
       } else if (n > this.shown) {
         this.shown = n;
         this.spin(c.spins[n - 1], c.won, c.done);
@@ -108,19 +147,32 @@
 
       this.root.classList.toggle("jackpot", c.won && !spinning);
       this.root.classList.toggle("lost", c.done && !c.won && !spinning);
+      if (c.won && !spinning && !this.celebrated) {
+        this.celebrated = true;
+        this.celebrate(c);
+      }
 
+      let html;
       if (g.state === "casino_offer") {
-        result.innerHTML = `<span class="casino-rule">Три одинаковых — <b>+${c.prize}</b>, иначе <b>−${c.loss}</b>. Три попытки.</span>`;
+        html = `<span class="casino-rule">Три одинаковых — <b>+${c.prize}</b>, иначе <b>−${c.loss}</b>. Три попытки.</span>`;
       } else if (spinning) {
-        result.innerHTML = `<span class="casino-rule">Крутим…</span>`;
+        html = `<span class="casino-rule">Крутим…</span>`;
       } else if (c.won) {
-        result.innerHTML = `<span class="stamp casino-stamp win">Джекпот! +${c.prize}</span>`;
+        html = `<span class="stamp casino-stamp win">Джекпот! <span class="casino-prize" data-to="${c.prize}">+${c.prize}</span></span>`;
       } else if (c.done) {
-        result.innerHTML = `<span class="stamp casino-stamp lose">Не повезло −${c.loss}</span>`;
+        html = `<span class="stamp casino-stamp lose">Не повезло −${c.loss}</span>`;
       } else if (c.spins.length) {
-        result.innerHTML = `<span class="casino-rule">Мимо! Осталось попыток: <b>${left}</b></span>`;
+        html = `<span class="casino-rule">Мимо! Осталось попыток: <b>${left}</b></span>`;
       } else {
-        result.innerHTML = `<span class="casino-rule">Три одинаковых — <b>+${c.prize}</b>. Попыток: <b>${left}</b></span>`;
+        html = `<span class="casino-rule">Три одинаковых — <b>+${c.prize}</b>. Попыток: <b>${left}</b></span>`;
+      }
+      // Состояние игры приходит часто (эмоции, переподключения) — перерисовываем
+      // строку только когда она изменилась, иначе штамп выскакивал бы заново.
+      if (html !== this.resultKey) {
+        this.resultKey = html;
+        result.innerHTML = html;
+        const prize = result.querySelector(".casino-prize");
+        if (prize && !reduced()) countUp(prize, c.prize, 1100);
       }
 
       if (!mine) {
@@ -142,6 +194,68 @@
       } else {
         actions.innerHTML = `<div class="casino-wait">Ведущий закрывает казино…</div>`;
       }
+    }
+
+    // Фейерверк джекпота: вспышка, лучи за автоматом и фонтан монет и
+    // эмблем выигравшего символа на весь экран. Только transform/opacity —
+    // анимации идут на композиторе и не тормозят.
+    celebrate(c) {
+      if (reduced()) return;
+      const symbol = c.spins.length ? c.spins[c.spins.length - 1][0] : 0;
+      const cab = this.root.querySelector(".casino-cabinet").getBoundingClientRect();
+      const cx = cab.left + cab.width / 2, cy = cab.top + cab.height / 2;
+      const W = innerWidth, H = innerHeight, big = this.role === "display";
+
+      const fx = document.createElement("div");
+      fx.className = "jackpot-fx";
+      fx.setAttribute("aria-hidden", "true");
+      fx.innerHTML = `<div class="fx-flash"></div>`;
+      // Лучи — внутри автомата, за корпусом (поверх они засветили бы барабаны).
+      const root = this.root.getBoundingClientRect();
+      const rays = document.createElement("div");
+      rays.className = "fx-rays";
+      rays.style.backgroundImage = `url(${raysTexture()})`;
+      rays.style.left = cx - root.left + "px";
+      rays.style.top = cy - root.top + "px";
+      this.root.prepend(rays);
+      setTimeout(() => rays.remove(), 4300);
+      const rnd = (a, b) => a + Math.random() * (b - a);
+      const n = big ? 64 : 34;
+      for (let i = 0; i < n; i++) {
+        const el = document.createElement("i");
+        const emblem = i % 4 === 0;
+        const size = emblem ? rnd(0.05, 0.09) * Math.min(W, H) * (big ? 1.4 : 1.8) : rnd(0.025, 0.045) * Math.min(W, H) * (big ? 1 : 1.6);
+        el.className = emblem ? "fx-emblem" : "fx-coin";
+        el.style.width = el.style.height = size + "px";
+        if (emblem) el.innerHTML = `<img src="assets/halloween/${SYMBOLS[symbol].file}.webp" alt="">`;
+        fx.append(el);
+        // Две трети — фонтан из автомата: по параболе вверх и в стороны, потом
+        // вниз за экран. Остальные — дождь сверху по всей ширине, с покачиванием.
+        const fountain = i % 3 !== 2;
+        const spin = rnd(-720, 720), frames = [];
+        let dur, delay;
+        if (fountain) {
+          const vx = rnd(-0.45, 0.45) * W, vy = -rnd(0.75, 1.3) * H, grav = 1.25 * H;
+          dur = (-vy + Math.sqrt(vy * vy + 2 * grav * (H - cy + size))) / grav; // до низа экрана
+          delay = rnd(0, 500);
+          for (let k = 0; k <= 12; k++) {
+            const t = (k / 12) * dur;
+            const x = cx + vx * t - size / 2, y = cy + vy * t + grav * t * t / 2 - size / 2;
+            frames.push({ transform: `translate(${x.toFixed(0)}px, ${y.toFixed(0)}px) rotate(${(spin * k / 12).toFixed(0)}deg) scale(${k ? 1 : 0.3})` });
+          }
+        } else {
+          const x0 = rnd(0, W), sway = rnd(20, 60) * (Math.random() < 0.5 ? -1 : 1);
+          dur = rnd(1.8, 2.8);
+          delay = rnd(350, 1500);
+          for (let k = 0; k <= 8; k++) {
+            const x = x0 + Math.sin(k / 8 * Math.PI * 2) * sway - size / 2, y = -size + (H + 2 * size) * (k / 8) - size / 2;
+            frames.push({ transform: `translate(${x.toFixed(0)}px, ${y.toFixed(0)}px) rotate(${(spin * k / 8).toFixed(0)}deg)` });
+          }
+        }
+        el.animate(frames, { duration: dur * 1000, delay, easing: "linear", fill: "both" });
+      }
+      document.body.append(fx);
+      setTimeout(() => fx.remove(), 4800);
     }
 
     // Звук: на табло — в полную силу, на телефоне — только у самого игрока
