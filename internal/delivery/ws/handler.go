@@ -186,6 +186,20 @@ func (h *Handler) handle(c *Client, msgType string, raw []byte) error {
 		h.hub.Broadcast(g)
 		return nil
 
+	case "emote":
+		var m emoteMsg
+		if err := json.Unmarshal(raw, &m); err != nil {
+			return err
+		}
+		g, err := h.hub.games.Emote(c.gameID, c.playerID, m.Emote)
+		if err != nil {
+			return err
+		}
+		if g != nil { // nil — эмоция отброшена антиспамом
+			h.hub.Broadcast(g)
+		}
+		return nil
+
 	case "assign_secret":
 		var m assignSecretMsg
 		if err := json.Unmarshal(raw, &m); err != nil {

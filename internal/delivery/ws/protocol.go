@@ -30,6 +30,10 @@ type bidMsg struct {
 	Amount int `json:"amount"`
 }
 
+type emoteMsg struct {
+	Emote string `json:"emote"`
+}
+
 type assignSecretMsg struct {
 	PlayerID string `json:"playerId"`
 }

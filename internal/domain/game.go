@@ -1,6 +1,22 @@
 package domain
 
-import "sigame/internal/pack"
+import (
+	"time"
+
+	"sigame/internal/pack"
+)
+
+// Emotes — эмоции, которые игрок может показать вместо аватарки (как реакции
+// в видеозвонке). Сервер принимает только их.
+var Emotes = []string{"😂", "😱", "🔥", "👏", "🤔", "😭", "💀", "🎃", "👻", "❤️"}
+
+const (
+	// EmoteTTL — сколько эмоция видна вместо аватарки.
+	EmoteTTL = 4 * time.Second
+	// EmoteCooldown — не чаще одной эмоции за это время от игрока, чтобы
+	// нельзя было завалить всех рассылками.
+	EmoteCooldown = 1200 * time.Millisecond
+)
 
 type GameState string
 
@@ -38,6 +54,11 @@ type Player struct {
 	SessionID string
 	// AvatarURL — адрес загруженной аватарки, пусто если её нет.
 	AvatarURL string
+	// Emote — последняя эмоция игрока (из Emotes), EmoteSeq растёт с каждой
+	// новой (чтобы клиенты отличили повтор той же эмоции), EmoteAt — когда.
+	Emote    string
+	EmoteSeq int
+	EmoteAt  time.Time
 	// Streak — сколько вопросов подряд игрок взял верным ответом. Сбрасывается,
 	// когда он ошибается или вопрос верно берёт кто-то другой.
 	Streak int

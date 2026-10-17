@@ -4,8 +4,10 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
+	"time"
 	"unicode/utf8"
 
 	"sigame/internal/domain"
@@ -58,6 +60,9 @@ type GameUseCase interface {
 	// AssignSecret — ведущий назначает, кто отвечает на вопрос-секрет.
 	// recipientID не может совпадать с тем, чья была очередь выбирать вопрос.
 	AssignSecret(gameID, recipientID string) (*domain.Game, error)
+	// Emote показывает эмоцию игрока вместо его аватарки на EmoteTTL. Слишком
+	// частые эмоции молча отбрасываются — тогда возвращается nil-игра (рассылать нечего).
+	Emote(gameID, playerID, emote string) (*domain.Game, error)
 	// Read вызывает fn с игрой под тем же мьютексом, под которым её меняют
 	// остальные методы: так снимки для рассылки не читают игру посреди изменения.
 	Read(gameID string, fn func(g *domain.Game)) error
@@ -70,6 +75,8 @@ type gameUseCase struct {
 	games   map[string]*domain.Game // gameID -> Game
 	codes   map[string]string       // code -> gameID
 	current string                  // ID последней созданной игры
+
+	now func() time.Time // часы (подменяются в тестах)
 }
 
 func NewGameUseCase(packs repository.PackRepository) GameUseCase {
@@ -77,6 +84,7 @@ func NewGameUseCase(packs repository.PackRepository) GameUseCase {
 		packs: packs,
 		games: make(map[string]*domain.Game),
 		codes: make(map[string]string),
+		now:   time.Now,
 	}
 }
 
@@ -189,6 +197,30 @@ func (u *gameUseCase) SetAvatar(sessionID, avatarURL string) []*domain.Game {
 		}
 	}
 	return changed
+}
+
+func (u *gameUseCase) Emote(gameID, playerID, emote string) (*domain.Game, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	g, err := u.findByIDLocked(gameID)
+	if err != nil {
+		return nil, err
+	}
+	p, ok := g.Players[playerID]
+	if !ok || playerID == g.HostID {
+		return nil, fmt.Errorf("unknown player %s", playerID)
+	}
+	if !slices.Contains(domain.Emotes, emote) {
+		return nil, fmt.Errorf("unknown emote %q", emote)
+	}
+	now := u.now()
+	if !p.EmoteAt.IsZero() && now.Sub(p.EmoteAt) < domain.EmoteCooldown {
+		return nil, nil
+	}
+	p.Emote, p.EmoteAt = emote, now
+	p.EmoteSeq++
+	return g, nil
 }
 
 func (u *gameUseCase) Read(gameID string, fn func(g *domain.Game)) error {

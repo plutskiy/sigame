@@ -40,6 +40,7 @@ function connectGame({ onState, onError, onOpen }) {
     bid: (amount) => send({ type: "bid", amount }),
     passBid: () => send({ type: "pass_bid" }),
     assignSecret: (playerId) => send({ type: "assign_secret", playerId }),
+    emote: (emote) => send({ type: "emote", emote }),
     close: () => { stopped = true; if (socket) socket.close(); },
   };
   open();
@@ -177,18 +178,38 @@ function playerColor(p) {
   return Number.isInteger(p.color) ? ((p.color % 6) + 6) % 6 : 0;
 }
 
-// Аватарка игрока: загруженное фото или портрет монстра в цвете игрока.
+// ---------- Эмоции: игрок выбирает эмодзи, и оно на время закрывает его аватарку ----------
+// Тот же список, что domain.Emotes на сервере; EMOTE_MS — domain.EmoteTTL.
+const EMOTES = ["😂", "😱", "🔥", "👏", "🤔", "😭", "💀", "🎃", "👻", "❤️"];
+const EMOTE_MS = 4000;
+// Когда (по часам этого браузера) началась каждая эмоция: "id:seq" -> ms.
+// Нужно, чтобы перерисовка карточек не запускала её анимацию заново.
+const emoteStart = {};
+
+function emoteHtml(p) {
+  if (!p.emote || !EMOTES.includes(p.emote)) return "";
+  const key = p.id + ":" + p.emoteSeq;
+  if (!(key in emoteStart)) emoteStart[key] = Date.now() - (p.emoteAge || 0);
+  const elapsed = Date.now() - emoteStart[key];
+  if (elapsed >= EMOTE_MS) return "";
+  // Отрицательная задержка продолжает анимацию с того же места.
+  return `<span class="emote" style="animation-delay:-${elapsed}ms" role="img" aria-label="эмоция ${p.emote}">${p.emote}</span>`;
+}
+
+// Аватарка игрока: загруженное фото или портрет монстра в цвете игрока,
+// поверх — его эмоция, если она сейчас показывается.
 function avatarHtml(p, extraClass) {
   const cls = "pcard-avatar" + (extraClass ? " " + extraClass : "");
+  const emote = emoteHtml(p);
   if (p.avatar && p.avatar.startsWith("/avatars/")) {
-    return `<div class="${cls} has-photo"><img src="${encodeURI(p.avatar)}" alt=""></div>`;
+    return `<div class="${cls} has-photo"><img src="${encodeURI(p.avatar)}" alt="">${emote}</div>`;
   }
   // Без фото — портрет монстра в подписном цвете игрока (из halloween.js),
   // а если декор не загрузился — первая буква имени.
   if (window.noirMonster) {
-    return `<div class="${cls}"><img class="monster" src="${noirMonster(playerColor(p))}" alt=""></div>`;
+    return `<div class="${cls}"><img class="monster" src="${noirMonster(playerColor(p))}" alt="">${emote}</div>`;
   }
-  return `<div class="${cls}">${escapeHtml(Array.from(p.name || "?")[0].toUpperCase())}</div>`;
+  return `<div class="${cls}">${escapeHtml(Array.from(p.name || "?")[0].toUpperCase())}${emote}</div>`;
 }
 
 // Сцены вопроса; текстовые сцены разбиты на буквы, и цвет проходит по ним

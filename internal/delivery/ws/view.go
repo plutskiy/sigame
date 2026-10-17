@@ -2,6 +2,7 @@ package ws
 
 import (
 	"sort"
+	"time"
 
 	"sigame/internal/domain"
 	"sigame/internal/pack"
@@ -81,6 +82,12 @@ type PlayerView struct {
 	Color     int    `json:"color"`
 	// Streak — верных ответов подряд (с StreakMin на клиенте горит пламя).
 	Streak int `json:"streak"`
+	// Emote — эмоция вместо аватарки, только пока не истекла; EmoteSeq —
+	// её номер, EmoteAge — сколько мс она уже видна (для клиентов,
+	// подключившихся посреди показа).
+	Emote    string `json:"emote,omitempty"`
+	EmoteSeq int    `json:"emoteSeq,omitempty"`
+	EmoteAge int64  `json:"emoteAge,omitempty"`
 }
 
 // BuildView строит персональный снимок игры для клиента с ролью role и
@@ -114,7 +121,7 @@ func BuildView(g *domain.Game, role domain.Role, playerID string) GameView {
 		if id == g.HostID {
 			continue
 		}
-		v.Players = append(v.Players, PlayerView{
+		pv := PlayerView{
 			ID:        p.ID,
 			Name:      p.Name,
 			Score:     p.Score,
@@ -123,7 +130,11 @@ func BuildView(g *domain.Game, role domain.Role, playerID string) GameView {
 			Avatar:    p.AvatarURL,
 			Color:     p.Color,
 			Streak:    p.Streak,
-		})
+		}
+		if age := time.Since(p.EmoteAt); p.Emote != "" && age < domain.EmoteTTL {
+			pv.Emote, pv.EmoteSeq, pv.EmoteAge = p.Emote, p.EmoteSeq, age.Milliseconds()
+		}
+		v.Players = append(v.Players, pv)
 	}
 	// Players — map, порядок обхода случайный; сортируем, чтобы карточки
 	// игроков на табло не перескакивали при каждом обновлении.
