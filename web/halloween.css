@@ -452,10 +452,11 @@ button.ok { background: var(--green); color: var(--paper-ink); box-shadow: inset
 .lobby-wait { font-family: var(--font-label); font-weight: 700; text-transform: uppercase; letter-spacing: .14em; font-size: clamp(18px, 2vw, 28px); color: var(--pumpkin); animation: stamp-pulse 2.4s steps(1) infinite; }
 @keyframes stamp-pulse { 0%, 80% { opacity: 1; } 90% { opacity: .55; } }
 .lobby-art { position: relative; min-width: 0; clip-path: polygon(24% 0, 100% 0, 100% 100%, 0 100%); }
-/* Плакат: полутон, красная луна, тёмно-синее поле; на нём «Хозяин игры» из набора ассетов. */
+/* Плакат: полутон и тёмно-синее поле; на нём «Хозяин игры» на красной луне из набора ассетов. */
 .noir-poster {
   position: absolute; inset: 0;
-  background: var(--halftone), radial-gradient(circle at 64% 36%, var(--red) 0 30%, transparent 30.3%), var(--navy);
+  /* красная луна — часть самой картинки «Хозяина игры» */
+  background: var(--halftone), radial-gradient(ellipse at 60% 40%, #2b4566 0, transparent 60%), var(--navy);
 }
 .noir-host {
   position: absolute; bottom: 0; left: 58%; transform: translateX(-50%);

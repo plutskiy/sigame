@@ -28,25 +28,28 @@
       <path d="${d}" fill="none" stroke="${CREAM}" stroke-width="1.2" stroke-linecap="round"/></svg>`;
   }
 
-  // Картинки из наборов ассетов (web/assets/halloween, фон вырезан).
+  // Картинки из наборов ассетов: апскейл x4 и перекраска в палитру темы
+  // делаются заранее (см. web/assets/halloween/README.md).
   const A = "assets/halloween/";
   const img = (cls, file, style) =>
-    `<img class="${cls}" src="${A}${file}.png" alt=""${style ? ` style="${style}"` : ""} draggable="false">`;
+    `<img class="${cls}" src="${A}${file}.webp" alt=""${style ? ` style="${style}"` : ""} draggable="false">`;
+  const acc = (n) => ((n % 6) + 6) % 6;
 
-  // Портреты монстров для эмблем и аватаров без фото.
-  const MONSTERS = ["m-vampire", "m-pumpkin", "m-reaper", "m-witch", "m-zombie", "m-raven", "m-ghoul", "m-bat"];
-  const EMBLEM_ICONS = { pumpkin: "m-pumpkin", bat: "m-bat", skull: "m-reaper", moon: "m-witch", vampire: "m-vampire", zombie: "m-zombie", raven: "m-raven", ghoul: "m-ghoul" };
-
-  // Портрет монстра для игрока без фото — по его подписному цвету (0..5).
+  // Портрет монстра для игрока без фото — свой для каждого подписного цвета
+  // (вампир, тыква, жнец, ведьма, зомби, ворон), перекрашен в этот цвет.
   window.noirMonster = function (color) {
-    return `${A}${MONSTERS[((color % 6) + 6) % 6]}.png`;
+    return `${A}avatar-${acc(color)}.webp`;
   };
 
   // ---------- Эмблемы: тёмный круг с портретом монстра и ободком цвета ----------
-  // accs — необязательные номера подписных цветов для каждой эмблемы (иначе цвет родителя).
+  const EMBLEM_ICONS = { pumpkin: "pumpkin", bat: "bat", skull: "reaper", moon: "witch" };
+  // accs — номера подписных цветов по эмблемам (по кругу); по умолчанию красный.
   window.noirEmblems = function (names, accs) {
-    return `<div class="emblems">${(names || ["pumpkin", "bat", "skull", "moon"]).map((n, i) =>
-      `<span class="emblem${accs ? " acc-" + accs[i % accs.length] : ""}">${img("", EMBLEM_ICONS[n] || "m-pumpkin")}</span>`).join("")}</div>`;
+    accs = accs && accs.length ? accs : [0];
+    return `<div class="emblems">${(names || ["pumpkin", "bat", "skull", "moon"]).map((n, i) => {
+      const c = acc(accs[i % accs.length]);
+      return `<span class="emblem acc-${c}">${img("", `e-${EMBLEM_ICONS[n] || "pumpkin"}-${c}`)}</span>`;
+    }).join("")}</div>`;
   };
 
   // Летучие мыши и брызги для плакатных панелей.
