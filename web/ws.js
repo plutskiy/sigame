@@ -140,9 +140,36 @@ function playersHtml(g) {
       ${avatarHtml(p)}
       <div class="pcard-name">${escapeHtml(p.name)}</div>
       <div class="pcard-score${p.score < 0 ? " neg" : ""}">${p.score}</div>
+      ${streakHtml(p, "card")}
       ${bid}
     </div>`;
   }).join("");
+}
+
+// ---------- Стрики: пламя у игрока, взявшего несколько вопросов подряд ----------
+// Сервер считает серию (streak); пламя загорается с STREAK_MIN, с STREAK_BLAZE
+// оно крупнее и раскалено добела.
+const STREAK_MIN = 3, STREAK_BLAZE = 5;
+// Какую серию каждый блок уже показывал — чтобы «вспышка» появления играла
+// только когда серия выросла, а не при каждой перерисовке.
+const streakSeen = {};
+
+function flameSvg() {
+  return `<svg class="flame" viewBox="0 0 24 28" aria-hidden="true">
+    <path class="flame-outer" d="M12 1C13 7 19 10 19 19a7 7 0 0 1-14 0c0-4 2-6 3-8 .5 2 1.5 3 2.5 3C10 10 11 5 12 1z"/>
+    <path class="flame-mid" d="M12 11c.6 3.5 4.5 5 4.5 9.5a4.5 4.5 0 0 1-9 0c0-2.3 1.2-3.6 2-4.6.3 1.2 1 1.8 1.7 1.8C10.8 15.6 11.4 13.6 12 11z"/>
+    <path class="flame-core" d="M12 18.5c.5 1.9 2.6 2.9 2.6 5a2.6 2.6 0 0 1-5.2 0c0-1.5 1-2.7 2.6-5z"/></svg>`;
+}
+
+// Значок серии для игрока p; where — в каком блоке страницы он стоит
+// (карточка, плашка «Отвечает…», шапка телефона). Пусто, пока серия короткая.
+function streakHtml(p, where) {
+  const n = p.streak || 0, key = where + ":" + p.id;
+  const up = key in streakSeen && n > streakSeen[key];
+  streakSeen[key] = n;
+  if (n < STREAK_MIN) return "";
+  const cls = `streak streak-${where}${n >= STREAK_BLAZE ? " blaze" : ""}${up ? " up" : ""}`;
+  return `<span class="${cls}" title="${n} верных ответов подряд">${flameSvg()}<b>${n}</b></span>`;
 }
 
 // Номер подписного цвета игрока (выдаёт сервер по порядку входа), 0..5.

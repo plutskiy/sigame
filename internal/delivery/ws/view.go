@@ -79,6 +79,8 @@ type PlayerView struct {
 	LockedOut bool   `json:"lockedOut"`
 	Avatar    string `json:"avatar,omitempty"`
 	Color     int    `json:"color"`
+	// Streak — верных ответов подряд (с StreakMin на клиенте горит пламя).
+	Streak int `json:"streak"`
 }
 
 // BuildView строит персональный снимок игры для клиента с ролью role и
@@ -120,6 +122,7 @@ func BuildView(g *domain.Game, role domain.Role, playerID string) GameView {
 			LockedOut: g.LockedOut[id],
 			Avatar:    p.AvatarURL,
 			Color:     p.Color,
+			Streak:    p.Streak,
 		})
 	}
 	// Players — map, порядок обхода случайный; сортируем, чтобы карточки

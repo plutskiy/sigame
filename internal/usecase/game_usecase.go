@@ -331,6 +331,12 @@ func (u *gameUseCase) resolveBidding(g *domain.Game, ref domain.QuestionRef) {
 		winner = g.CurrentPickerID
 		maxBid = q.Price
 	}
+	if g.Players[winner] == nil {
+		// Отвечать некому (игру начали без игроков) — иначе Judge
+		// разыменовал бы пустого игрока и уронил сервер.
+		u.closeQuestion(g, ref)
+		return
+	}
 
 	g.WinningBid = maxBid
 	g.AnsweringPlayerID = winner
@@ -491,12 +497,14 @@ func (u *gameUseCase) Judge(gameID string, correct bool) (*domain.Game, error) {
 
 	if correct {
 		player.Score += amount
+		bumpStreak(g, player)
 		g.CurrentPickerID = player.ID
 		u.closeQuestion(g, ref)
 		return g, nil
 	}
 
 	player.Score -= amount
+	player.Streak = 0
 
 	// Вопросы-аукционы и секреты назначают одного конкретного отвечающего —
 	// при неверном ответе выстрел один, другим шанс не передаётся.
@@ -533,6 +541,17 @@ func (u *gameUseCase) closeQuestion(g *domain.Game, ref domain.QuestionRef) {
 		return
 	}
 	g.State = domain.StateFinished
+}
+
+// bumpStreak продлевает серию верных ответов winner и обрывает её у всех
+// остальных: «подряд» — значит, никто другой между его ответами вопрос не взял.
+func bumpStreak(g *domain.Game, winner *domain.Player) {
+	for _, p := range g.Players {
+		if p != winner {
+			p.Streak = 0
+		}
+	}
+	winner.Streak++
 }
 
 func (u *gameUseCase) allPlayersLockedOut(g *domain.Game) bool {
