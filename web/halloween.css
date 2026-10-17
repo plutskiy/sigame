@@ -291,7 +291,9 @@ button.ok { background: var(--green); color: var(--paper-ink); box-shadow: inset
   box-shadow: inset 0 0 0 2px rgba(0, 0, 0, .35), var(--shadow-hard-sm);
   display: grid; place-items: center;
 }
-.emblem svg { width: 64%; height: 64%; fill: #1a0a08; }
+/* Эмблема: тёмный круг, ободок цвета игрока/набора, внутри портрет монстра. */
+.emblem { background: var(--night-900); box-shadow: inset 0 0 0 3px var(--acc), var(--shadow-hard-sm); }
+.emblem img { width: 74%; height: 74%; object-fit: contain; display: block; }
 
 /* ---------- Табло: пергамент, темы строками, цены справа ---------- */
 .board-panel { display: flex; flex-direction: column; gap: 12px; height: 100%; box-sizing: border-box; padding: 16px 18px 18px 30px; }
@@ -371,6 +373,7 @@ button.ok { background: var(--green); color: var(--paper-ink); box-shadow: inset
   overflow: hidden;
 }
 .pcard-avatar.has-photo { background: #000; }
+.pcard-avatar .monster { width: 72%; height: 72%; object-fit: contain; filter: drop-shadow(3px 3px 0 rgba(0, 0, 0, .6)); }
 .pcard-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; filter: contrast(1.08) saturate(.9); }
 .pcard-name {
   font-family: var(--font-label); font-weight: 700;
@@ -449,9 +452,22 @@ button.ok { background: var(--green); color: var(--paper-ink); box-shadow: inset
 .lobby-wait { font-family: var(--font-label); font-weight: 700; text-transform: uppercase; letter-spacing: .14em; font-size: clamp(18px, 2vw, 28px); color: var(--pumpkin); animation: stamp-pulse 2.4s steps(1) infinite; }
 @keyframes stamp-pulse { 0%, 80% { opacity: 1; } 90% { opacity: .55; } }
 .lobby-art { position: relative; min-width: 0; clip-path: polygon(24% 0, 100% 0, 100% 100%, 0 100%); }
-.lobby-art .noir-illustration { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* Плакат: полутон, красная луна, тёмно-синее поле; на нём «Хозяин игры» из набора ассетов. */
+.noir-poster {
+  position: absolute; inset: 0;
+  background: var(--halftone), radial-gradient(circle at 64% 36%, var(--red) 0 30%, transparent 30.3%), var(--navy);
+}
+.noir-host {
+  position: absolute; bottom: 0; left: 58%; transform: translateX(-50%);
+  height: 94%; width: auto; max-width: none;
+  filter: drop-shadow(8px 6px 0 rgba(0, 0, 0, .55)) contrast(1.06);
+}
 .noir-bats { position: absolute; pointer-events: none; }
-.lobby > .noir-bats { width: 18vw; max-width: 300px; left: 46%; top: 6%; z-index: 2; }
+.noir-bats .nb { position: absolute; width: 46%; }
+.noir-bats .nb1 { left: 0; top: 0; transform: rotate(-10deg); }
+.noir-bats .nb2 { right: 4%; top: 46%; width: 30%; transform: scaleX(-1) rotate(-6deg); }
+.noir-bats .nb-drops { position: absolute; left: 0; bottom: 0; width: 40%; }
+.lobby > .noir-bats { width: 20vw; max-width: 320px; aspect-ratio: 5 / 3; left: 45%; top: 5%; z-index: 2; }
 
 /* ---------- Плашка «Отвечает…» поверх вопроса ---------- */
 .splash {
@@ -483,7 +499,10 @@ button.ok { background: var(--green); color: var(--paper-ink); box-shadow: inset
   overflow: hidden;
 }
 .splash-avatar img { width: 100%; height: 100%; object-fit: cover; filter: contrast(1.1) saturate(.85); }
-.splash-art .noir-bats { width: 60%; left: 4%; top: 6%; }
+/* Без фото — портрет монстра на диске цвета игрока. */
+.splash-avatar { background: var(--acc-pattern), radial-gradient(circle at 50% 52%, var(--acc) 0 38%, transparent 39%), var(--acc-ground); }
+.splash-avatar img.monster { width: 72%; height: 72%; object-fit: contain; filter: drop-shadow(5px 5px 0 rgba(0, 0, 0, .6)); }
+.splash-art .noir-bats { width: 56%; aspect-ratio: 5 / 3; left: 6%; top: 8%; }
 @keyframes splash-in {
   0% { transform: translateX(-6%) scaleY(.6); opacity: 0; }
   70% { transform: translateX(1%) scaleY(1.03); opacity: 1; }
@@ -499,24 +518,24 @@ button.ok { background: var(--green); color: var(--paper-ink); box-shadow: inset
 
 /* ---------- Декорации по краям (рисует halloween.js) ---------- */
 .hw-decor { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
-.hw-decor svg { position: absolute; display: block; }
+.hw-decor svg, .hw-decor img { position: absolute; display: block; user-select: none; }
 
 .hw-web { width: 220px; height: 220px; opacity: .28; }
 .hw-web.tl { top: 0; left: 0; }
 .hw-web.tr { top: 0; right: 0; transform: scaleX(-1); }
 .hw-web.bl { bottom: 0; left: 0; transform: scaleY(-1); width: 150px; height: 150px; opacity: .18; }
 
-.hw-spider { top: 0; width: 40px; animation: hw-dangle 5s steps(10) infinite; transform-origin: top center; }
-.hw-spider.s2 { animation-duration: 6.5s; animation-delay: -2s; }
-@keyframes hw-dangle {
-  0%, 100% { transform: translateY(0) rotate(-3deg); }
-  50% { transform: translateY(40px) rotate(3deg); }
+/* Призраки парят у верхнего края. */
+.hw-ghost { top: 18px; width: 74px; opacity: .85; animation: hw-hover 6s steps(12) infinite; }
+.hw-ghost.g2 { width: 64px; animation-duration: 7.5s; animation-delay: -3s; }
+@keyframes hw-hover {
+  0%, 100% { transform: translateY(0) rotate(-4deg); }
+  50% { transform: translateY(26px) rotate(4deg); }
 }
 
-.hw-bat { width: 60px; top: 40px; left: -80px; animation: hw-fly 16s linear infinite; }
-.hw-bat path { animation: hw-flap .3s steps(2) infinite alternate; transform-origin: 32px 10px; }
-.hw-bat.b2 { width: 42px; top: 110px; animation-duration: 21s; animation-delay: -8s; }
-.hw-bat.b3 { width: 34px; top: 70px; animation-duration: 26s; animation-delay: -15s; }
+.hw-bat { width: 84px; top: 40px; left: -110px; opacity: .9; animation: hw-fly 16s linear infinite; }
+.hw-bat.b2 { width: 60px; top: 110px; animation-duration: 21s; animation-delay: -8s; }
+.hw-bat.b3 { width: 48px; top: 70px; animation-duration: 26s; animation-delay: -15s; }
 @keyframes hw-fly {
   0% { transform: translate(0, 0); }
   25% { transform: translate(28vw, 30px); }
@@ -524,21 +543,19 @@ button.ok { background: var(--green); color: var(--paper-ink); box-shadow: inset
   75% { transform: translate(84vw, 25px); }
   100% { transform: translate(calc(100vw + 160px), 0); }
 }
-@keyframes hw-flap { from { transform: scaleY(1); } to { transform: scaleY(.45); } }
 
-.hw-zombie { left: 0; bottom: 0; width: 180px; animation: hw-rise 4s steps(8) infinite alternate; }
+.hw-zombie { left: 4px; bottom: -6px; width: 170px; animation: hw-rise 4s steps(8) infinite alternate; }
 @keyframes hw-rise { from { transform: translateY(14px) rotate(-2deg); } to { transform: translateY(0) rotate(2deg); } }
 
-.hw-vampire { right: 0; bottom: 0; width: 180px; }
-.hw-vampire .eye { animation: hw-blink 5s infinite; transform-origin: center; transform-box: fill-box; }
-@keyframes hw-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+.hw-vampire { right: 4px; bottom: -6px; width: 196px; }
 
 /* ---------- Телефоны ---------- */
 @media (max-width: 600px) {
   .hw-web { width: 130px; height: 130px; }
-  .hw-zombie, .hw-vampire { width: 104px; opacity: .85; }
-  .hw-bat { width: 38px; }
-  .hw-spider { width: 28px; }
+  .hw-zombie { width: 96px; opacity: .85; }
+  .hw-vampire { width: 110px; opacity: .85; }
+  .hw-bat { width: 52px; }
+  .hw-ghost { width: 44px; }
   h1 { font-size: 40px; }
   .form { flex-direction: column; align-items: stretch; }
   .form input, .form button { flex: 0 0 auto; max-width: none; width: 100%; box-sizing: border-box; font-size: 18px; }

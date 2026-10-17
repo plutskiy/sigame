@@ -134,11 +134,16 @@ function playerColor(p) {
   return Number.isInteger(p.color) ? ((p.color % 6) + 6) % 6 : 0;
 }
 
-// Аватарка игрока: загруженное фото или первая буква имени на тыкве.
+// Аватарка игрока: загруженное фото или портрет монстра в цвете игрока.
 function avatarHtml(p, extraClass) {
   const cls = "pcard-avatar" + (extraClass ? " " + extraClass : "");
   if (p.avatar && p.avatar.startsWith("/avatars/")) {
     return `<div class="${cls} has-photo"><img src="${encodeURI(p.avatar)}" alt=""></div>`;
+  }
+  // Без фото — портрет монстра в подписном цвете игрока (из halloween.js),
+  // а если декор не загрузился — первая буква имени.
+  if (window.noirMonster) {
+    return `<div class="${cls}"><img class="monster" src="${noirMonster(playerColor(p))}" alt=""></div>`;
   }
   return `<div class="${cls}">${escapeHtml(Array.from(p.name || "?")[0].toUpperCase())}</div>`;
 }

@@ -143,7 +143,7 @@
       splashFor = p.id;
       const face = p.avatar && p.avatar.startsWith("/avatars/")
         ? `<img src="${encodeURI(p.avatar)}" alt="">`
-        : escapeHtml(Array.from(p.name || "?")[0].toUpperCase());
+        : `<img class="monster" src="${noirMonster(playerColor(p))}" alt="">`;
       el.innerHTML = `<div class="splash acc-${playerColor(p)}" role="status">
         <div class="splash-left">
           <div class="kicker">Отвечает…</div>
