@@ -40,6 +40,8 @@
   .casino-status ol { list-style: none; padding: 0; margin: 8px 0; display: flex; gap: 14px; flex-wrap: wrap; }
   .casino-status li { display: flex; align-items: center; gap: 4px; font-family: var(--font-label); }
   .casino-status img { width: 40px; height: 40px; object-fit: contain; }
+  .casino-status .pull-list { flex-direction: column; gap: 6px; }
+  .casino-status .pull-list img { width: 34px; height: 44px; object-fit: cover; border-radius: 4px; }
   .judge { display: flex; gap: 12px; flex-wrap: wrap; }
   .judge button { font-size: 20px; padding: 12px 26px; }
   .bidding-status { font-size: 16px; margin: 10px 0; }
@@ -104,6 +106,7 @@
   <script src="halloween.js"></script>
   <script src="ws.js"></script>
   <script src="casino.js"></script>
+  <script src="pull.js"></script>
   <script>
     noirSwarmPrepare(); // стая мышей для смены вопросов рисуется заранее
     let ws;
@@ -209,7 +212,8 @@
       // Сцены перерисовываем только для нового вопроса, чтобы не сбрасывать анимацию чтения.
       const key = questionKey(g);
       const caption = g.state === "bidding" ? "торги" : g.state === "secret_picking" ? "секрет — выберите получателя"
-        : g.state === "casino_offer" ? "казино — игрок решает" : g.state === "casino" ? "казино" : "вопрос открыт";
+        : g.state === "casino_offer" ? "казино — игрок решает" : g.state === "casino" ? "казино"
+        : g.state === "pull_offer" ? "крутка — игрок решает" : g.state === "pull" ? "крутка" : "вопрос открыт";
       if (key !== shownKey) {
         shownKey = key;
         const scenes = g.current.scenes && g.current.scenes.length ? readingScenesHtml(g.current.scenes) : "";
@@ -231,6 +235,7 @@
         html += secretPickerHtml(g);
       }
       if (g.casino) html += casinoStatusHtml(g);
+      if (g.pull) html += pullStatusHtml(g);
       if (g.current.answer) html += `<div class="answer"><span class="kicker">Ответ</span>${escapeHtml(g.current.answer)}</div>`;
       if (g.state === "answering") {
         html += `<div class="judge">
@@ -258,6 +263,29 @@
         : c.done ? `Не повезло: ${name} теряет ${c.loss}` : `${name} крутит: попыток осталось ${c.maxSpins - c.spins.length}`;
       return `<div class="casino-status"><p>${outcome}</p>${spins ? `<ol>${spins}</ol>` : ""}
         ${c.done ? `<div class="judge"><button class="ok" onclick="ws.casinoClose()">Закрыть казино</button></div>` : ""}</div>`;
+    }
+
+    // Крутка: кто листает, какие карточки открыты; ведущий может решить за
+    // игрока и закрывает крутку, когда карточка забрана.
+    function pullStatusHtml(g) {
+      const pl = g.pull;
+      const p = g.players.find(x => x.id === pl.playerId);
+      const name = p ? escapeHtml(p.name) : "Игрок";
+      if (g.state === "pull_offer") {
+        return `<div class="casino-status"><p>${name} решает, листать ли карточки (номиналы ${pl.min}–${pl.max}).</p>
+          <div class="judge"><button onclick="ws.pullAccept()">Листает</button>
+          <button class="ghost" onclick="ws.pullDecline()">Отказ — вопрос всем</button></div></div>`;
+      }
+      const cards = pl.cards.map((c, i) => {
+        const ch = PULL_CHARACTERS[c.character];
+        const mark = i < pl.index ? "пропустил" : pl.taken ? "забрал" : "смотрит";
+        return `<li><img src="assets/pull/${ch.img}.webp" alt="">${ch.name}: +${c.points} — ${mark}</li>`;
+      }).join("");
+      const last = pl.index >= pl.total - 1;
+      return `<div class="casino-status"><p>${pl.taken ? `${name} забирает +${pl.cards[pl.index].points}` : `${name} листает: карточка ${pl.index + 1} из ${pl.total}`}</p>
+        <ol class="pull-list">${cards}</ol>
+        <div class="judge">${pl.taken ? `<button class="ok" onclick="ws.pullClose()">Закрыть крутку</button>`
+          : `<button onclick="ws.pullSwipe(true)">Берёт</button>${last ? "" : `<button class="ghost" onclick="ws.pullSwipe(false)">Дальше</button>`}`}</div></div>`;
     }
 
     // Статус торгов: номинал, текущий максимум, кто ещё в деле.

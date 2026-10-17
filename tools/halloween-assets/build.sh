@@ -18,3 +18,4 @@ if [ ! -f models/realesrgan-x4plus-anime.bin ]; then
   unzip -o -q -j /tmp/realesrgan.zip 'models/realesrgan-x4plus-anime.*' -d models
 fi
 .venv/bin/python build_assets.py "${1:-../../web/assets/halloween}"
+.venv/bin/python build_pull.py "${2:-../../web/assets/pull}"

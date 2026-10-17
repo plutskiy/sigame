@@ -46,6 +46,10 @@ function connectGame({ onState, onError, onOpen }) {
     casinoDecline: () => send({ type: "casino_decline" }),
     casinoSpin: () => send({ type: "casino_spin" }),
     casinoClose: () => send({ type: "casino_close" }),
+    pullAccept: () => send({ type: "pull_accept" }),
+    pullDecline: () => send({ type: "pull_decline" }),
+    pullSwipe: (take) => send({ type: "pull_swipe", take }),
+    pullClose: () => send({ type: "pull_close" }),
     close: () => { stopped = true; if (socket) socket.close(); },
   };
   open();
@@ -119,7 +123,8 @@ function boardHtml(g, clickable) {
       const pick = clickable ? ` role="button" tabindex="0" aria-label="${escapeHtml(t.name)}, ${q.price}" onclick="pickFromBoard(this,${g.currentRound},${ti},${qi})"` : "";
       const badge = q.type === "stake" ? `<span class="board-badge" title="Вопрос со ставкой">★</span>`
         : q.type === "secret" ? `<span class="board-badge" title="Вопрос с секретом">?</span>`
-        : q.type === "casino" ? `<span class="board-badge" title="Вопрос-казино">777</span>` : "";
+        : q.type === "casino" ? `<span class="board-badge" title="Вопрос-казино">777</span>`
+        : q.type === "pull" ? `<span class="board-badge" title="Вопрос-крутка">♥</span>` : "";
       html += `<div class="board-cell" data-t="${ti}" data-q="${qi}"${pick}>${badge}<span class="plate">${q.price}</span></div>`;
     }
   });

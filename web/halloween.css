@@ -671,6 +671,99 @@ body > .bat-swarm { position: fixed; inset: 0; z-index: 60; pointer-events: none
 @keyframes pick-shine { to { background-position: 150% 0; } }
 .board-theme.picked { box-shadow: inset 0 0 0 3px var(--cat), 0 0 22px color-mix(in srgb, var(--cat) 70%, transparent); transition: box-shadow .2s; }
 
+/* ---------- Крутка: карточки как в приложении знакомств (pull.js) ---------- */
+.pull {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px;
+  width: 100%; text-align: center; color: var(--cream);
+  --card-h: clamp(300px, 62vh, 620px);
+}
+.pull-who .kicker { color: var(--pumpkin); }
+.pull-person { font-family: var(--font-display); font-size: clamp(26px, 3.6vw, 60px); line-height: 1.05; text-shadow: 3px 3px 0 #000; color: var(--acc, var(--cream)); }
+.pull-stack { position: relative; height: var(--card-h); width: calc(var(--card-h) * .72); margin-top: 34px; }
+.pull-slot { position: absolute; inset: 0; }
+/* Карточки рубашкой вверх — сколько ещё впереди. */
+.pull-back, .pull-cover {
+  background:
+    radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--acc) 35%, transparent), transparent 60%),
+    var(--halftone), var(--night-800);
+}
+.pull-back { position: absolute; inset: 0; border-radius: 18px; box-shadow: inset 0 0 0 2px var(--gold), var(--shadow-hard-sm); }
+.pull-back.b1 { transform: translate(14px, -6px) rotate(3deg); opacity: .8; }
+.pull-back.b2 { transform: translate(26px, -10px) rotate(6deg); opacity: .55; }
+.pull-back[hidden] { display: none; }
+.pull-card {
+  position: absolute; inset: 0; overflow: hidden; border-radius: 18px; touch-action: none; user-select: none;
+  background: #000;
+  box-shadow: inset 0 0 0 2px var(--gold), 0 0 0 3px #000, var(--shadow-hard);
+  transition: transform .35s cubic-bezier(.2, .8, .3, 1), opacity .35s;
+  --like: 0; --nope: 0;
+}
+.pull-card.dragging { transition: none; cursor: grabbing; }
+.pull-player .pull-card { cursor: grab; }
+.pull-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; pointer-events: none; }
+.pull-info {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 60px 18px 16px; text-align: left;
+  background: linear-gradient(transparent, rgba(6, 8, 12, .82) 38%, rgba(6, 8, 12, .96));
+}
+.pull-name { font-family: var(--font-display); font-size: calc(var(--card-h) * .075); line-height: 1.05; color: #fff; text-shadow: 2px 2px 0 #000; }
+.pull-name span { font-family: var(--font-body); font-size: .75em; color: var(--paper-300); }
+.pull-meta { font-family: var(--font-label); font-size: calc(var(--card-h) * .028); letter-spacing: .04em; color: var(--mint); margin-top: 4px; text-transform: uppercase; }
+.pull-bio { font-size: calc(var(--card-h) * .036); line-height: 1.3; color: var(--cream); margin-top: 6px; }
+.pull-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.pull-tags span { font-family: var(--font-label); font-size: calc(var(--card-h) * .027); padding: 3px 10px; border-radius: 99px; background: rgba(243, 230, 207, .14); box-shadow: inset 0 0 0 1px rgba(243, 230, 207, .35); }
+.pull-points { position: absolute; top: 14px; right: 14px; font-size: calc(var(--card-h) * .06); z-index: 2; }
+/* Штампы «Беру»/«Нет»: проявляются при свайпе (--like/--nope), «Беру» — на мэтче. */
+.pull-stamp {
+  position: absolute; top: 22%; z-index: 3; padding: .05em .4em; border: 4px solid; border-radius: 10px;
+  font-family: var(--font-display); font-size: calc(var(--card-h) * .085); text-transform: uppercase; pointer-events: none;
+}
+.pull-stamp.like { left: 16px; color: var(--mint); border-color: var(--mint); transform: rotate(-16deg); opacity: var(--like); text-shadow: 0 0 12px rgba(124, 255, 214, .7); }
+.pull-stamp.nope { right: 16px; color: #ff6b6b; border-color: #ff6b6b; transform: rotate(16deg); opacity: var(--nope); }
+.pull-card.matched .pull-stamp.like { opacity: 1; animation: casino-stamp .5s cubic-bezier(.3, 1.6, .5, 1) both; }
+.pull-card.matched { box-shadow: inset 0 0 0 3px #ff4f7b, 0 0 0 3px #000, 0 0 40px 8px rgba(255, 79, 123, .65), var(--shadow-hard); animation: pull-glow 1s ease-in-out 3 alternate; }
+@keyframes pull-glow { to { box-shadow: inset 0 0 0 3px var(--gold), 0 0 0 3px #000, 0 0 60px 14px rgba(255, 79, 123, .9), var(--shadow-hard); } }
+.pull-card.fly-left { transform: translateX(-150%) rotate(-28deg); opacity: 0; transition: transform .45s cubic-bezier(.4, 0, .8, .6), opacity .45s; }
+.pull-card.fly-left .pull-stamp.nope { opacity: 1; }
+.pull-card.enter { animation: pull-enter .45s cubic-bezier(.2, .9, .3, 1.2) both; }
+@keyframes pull-enter { from { transform: translate(14px, -6px) rotate(3deg) scale(.96); } to { transform: none; } }
+.pull-cover { display: grid; place-items: center; }
+.pull-cover-mark { font-family: var(--font-display); font-size: calc(var(--card-h) * .3); color: var(--gold); text-shadow: 4px 4px 0 #000, 0 0 30px rgba(227, 179, 65, .5); animation: pull-cover 1.4s ease-in-out infinite alternate; }
+@keyframes pull-cover { to { transform: scale(1.08) rotate(4deg); } }
+.pull-dots { display: flex; gap: 8px; }
+.pull-dots span { width: 28px; height: 5px; border-radius: 3px; background: #2f3a4c; }
+.pull-dots .past { background: #ff6b6b; opacity: .6; }
+.pull-dots .now { background: var(--mint); box-shadow: 0 0 8px rgba(124, 255, 214, .8); }
+.pull-result { min-height: 1.6em; font-size: clamp(16px, 1.8vw, 28px); }
+.pull-rule { font-family: var(--font-label); text-transform: uppercase; letter-spacing: .06em; color: var(--paper-300); }
+.pull-rule b { color: var(--mint); }
+.pull-match-stamp { display: inline-block; font-family: var(--font-display); font-size: 1.7em; padding: .1em .6em; background: #ff4f7b; color: #fff; box-shadow: var(--shadow-hard-sm), 0 0 30px rgba(255, 79, 123, .7); animation: casino-stamp .5s cubic-bezier(.3, 1.6, .5, 1) both; }
+.pull-actions { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; }
+.pull-actions .pull-go, .pull-actions .pull-no { font-size: 20px; padding: 14px 26px; }
+.pull-btn {
+  width: 72px; height: 72px; padding: 0; border-radius: 50%; clip-path: none; font-size: 34px; line-height: 1;
+  display: grid; place-items: center; background: var(--night-900);
+}
+.pull-btn.nope { color: #ff6b6b; box-shadow: inset 0 0 0 3px #ff6b6b, var(--shadow-hard-sm); }
+.pull-btn.like { color: #fff; background: linear-gradient(135deg, #ff4f7b, #c8302a); box-shadow: inset 0 0 0 3px #ffd0dc, 0 0 18px rgba(255, 79, 123, .6), var(--shadow-hard-sm); }
+.pull-btn:disabled { opacity: .35; }
+.pull-wait { color: var(--paper-300); font-family: var(--font-label); text-transform: uppercase; letter-spacing: .08em; }
+.pull.offer .pull-stack { animation: pull-tease 2.4s ease-in-out infinite; }
+@keyframes pull-tease { 50% { transform: rotate(-2deg) translateY(-4px); } }
+/* Табло: карточка по высоте свободной области над игроками. */
+@container stage (min-height: 1px) {
+  .pull-display { --card-h: clamp(200px, calc(100cqh - 260px), 640px); gap: min(10px, 1.4cqh); }
+  .pull-display .pull-person { font-size: clamp(24px, min(3.6vw, 6.5cqh), 60px); }
+  .pull-display .banner-title { font-size: clamp(20px, 5cqh, 30px); }
+}
+/* Телефон: карточка по ширине экрана. */
+.pull-player { --card-h: min(104vw, 440px, 54vh); }
+.pull-player .banner-title { font-size: 24px; }
+.pull-player .pull-person { font-size: 28px; }
+.pull-player .pull-actions .pull-go, .pull-player .pull-actions .pull-no { width: 100%; }
+/* Сердечки на мэтче — поверх экрана. */
+body > .pull-hearts { position: fixed; inset: 0; z-index: 58; pointer-events: none; overflow: hidden; }
+.pull-hearts i { position: absolute; left: 0; top: 0; font-style: normal; line-height: 1; text-shadow: 0 0 10px rgba(255, 79, 123, .7); will-change: transform; }
+
 /* ---------- Казино: игровой автомат вопроса-казино (casino.js) ---------- */
 .casino {
   position: relative; isolation: isolate;

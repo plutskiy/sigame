@@ -147,6 +147,29 @@
       bell(note(83), t, 0.7, 0.05 * v, bus, 0);
       [79, 83, 86, 91].forEach((n, i) => bell(note(n), t + 0.12 + i * 0.05, 0.35, 0.04 * v, bus, (i - 1.5) * 0.3));
     },
+    // Свайп карточки: шорох-«вжух» слева направо.
+    swipe(t, v) {
+      const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      s.buffer = noiseBuf || makeNoise();
+      f.type = "bandpass"; f.Q.value = 1.4;
+      f.frequency.setValueAtTime(600, t);
+      f.frequency.exponentialRampToValueAtTime(3200, t + 0.22);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.5 * v, t + 0.06);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+      const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain();
+      if (pan.pan) { pan.pan.setValueAtTime(0.6, t); pan.pan.linearRampToValueAtTime(-0.8, t + 0.3); }
+      s.connect(f).connect(g).connect(pan).connect(out);
+      s.start(t); s.stop(t + 0.32);
+    },
+    // Мэтч: два тёплых «дзынь» вверх, мягкий аккорд и искорки.
+    match(t, v) {
+      const bus = wet(0.35);
+      bell(note(76), t, 0.5, 0.12 * v, bus, -0.2);
+      bell(note(83), t + 0.13, 0.9, 0.12 * v, bus, 0.2);
+      [64, 71, 76, 80].forEach((n) => tone("triangle", note(n), t + 0.13, 1.1, 0.045 * v, bus));
+      for (let i = 0; i < 12; i++) bell(3000 + Math.random() * 2500, t + 0.25 + Math.random() * 0.9, 0.12, 0.035 * v, bus, Math.random() * 2 - 1);
+    },
     // Предложение сыграть: зловещий «терменвокс» и колокольчик.
     offer(t, v) {
       const o = tone("sine", [note(62), note(69)], t, 0.9, 0.26 * v);

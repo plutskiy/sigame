@@ -34,6 +34,9 @@ const (
 	// QuestionCasino — вопрос-казино: тому, чья очередь выбирать, до показа
 	// вопроса предлагают сыграть в игровой автомат вместо ответа.
 	QuestionCasino QuestionType = "casino"
+	// QuestionPull — вопрос-«крутка»: вместо ответа игрок листает до трёх
+	// карточек, как в приложении знакомств, и забирает номинал одной из них.
+	QuestionPull QuestionType = "pull"
 )
 
 type Question struct {

@@ -79,6 +79,7 @@
     <button id="buzz" onclick="ws.buzz()" disabled>Ответить</button>
     <div id="bidBox" class="bid-box"></div>
     <div id="casinoBox" class="casino-box"></div>
+    <div id="pullBox" class="casino-box"></div>
     <div id="waitMsg" class="wait-msg"></div>
     <div id="emotes" class="emote-bar" role="group" aria-label="Эмоции"></div>
   </div>
@@ -87,6 +88,7 @@
   <script src="ws.js"></script>
   <script src="sound.js"></script>
   <script src="casino.js"></script>
+  <script src="pull.js"></script>
   <script>
     // Задержка перед тем, как кнопка «Ответить» загорается после показа вопроса.
     // Не зависит от анимации чтения текста на табло.
@@ -148,7 +150,7 @@
         const pickMs = typeof PICK_MS === "number" ? PICK_MS : 0; // нет — старый ws.js из кэша
         readyAt = key ? Date.now() + pickMs + noirSwarmMs() + BUZZ_DELAY_MS : 0;
         bidAmount = 0;
-      } else if (prevState === "casino_offer" && g.state === "question_shown") {
+      } else if ((prevState === "casino_offer" || prevState === "pull_offer") && g.state === "question_shown") {
         // От казино отказались — вопрос только сейчас появился на табло.
         readyAt = Date.now() + BUZZ_DELAY_MS;
       }
@@ -185,8 +187,10 @@
       }
       btn.classList.toggle("answering", g.answeringPlayerId === myId);
       const inCasino = g.state === "casino_offer" || g.state === "casino";
-      btn.style.display = g.state === "bidding" || g.state === "secret_picking" || inCasino ? "none" : "";
+      const inPull = g.state === "pull_offer" || g.state === "pull";
+      btn.style.display = g.state === "bidding" || g.state === "secret_picking" || inCasino || inPull ? "none" : "";
       updateCasino(g, inCasino);
+      updatePull(g, inPull);
 
       updateBidBox(g, me);
       updateWaitMsg(g, me);
@@ -207,6 +211,23 @@
         });
       }
       casino.update(g);
+    }
+
+    // ---------- Крутка: карточки на телефоне, свайп — у того, кому она выпала ----------
+
+    let pull = null, pullKey = null;
+    function updatePull(g, inPull) {
+      const box = document.getElementById("pullBox");
+      if (!inPull) { pull = null; pullKey = null; box.innerHTML = ""; return; }
+      const key = questionKey(g);
+      if (!pull || pullKey !== key) {
+        pullKey = key;
+        pull = new PullDeck(box, "player", {
+          onSwipe: (take) => ws.pullSwipe(take),
+          onDecide: (yes) => (yes ? ws.pullAccept() : ws.pullDecline()),
+        });
+      }
+      pull.update(g);
     }
 
     // ---------- Торги (вопрос-аукцион) ----------

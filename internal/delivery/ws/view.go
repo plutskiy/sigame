@@ -33,6 +33,25 @@ type GameView struct {
 	Bidding *BiddingView `json:"bidding,omitempty"`
 	// Casino — партия в автомат, пока идёт вопрос-казино.
 	Casino *CasinoView `json:"casino,omitempty"`
+	// Pull — карточки вопроса-«крутки», пока он идёт.
+	Pull *PullView `json:"pull,omitempty"`
+}
+
+// PullView — крутка для всех клиентов. Cards — только уже открытые карточки
+// (0..Index): следующие клиенты не видят, чтобы их нельзя было подсмотреть.
+type PullView struct {
+	PlayerID string         `json:"playerId"`
+	Cards    []PullCardView `json:"cards"`
+	Index    int            `json:"index"`
+	Total    int            `json:"total"`
+	Taken    bool           `json:"taken"`
+	Min      int            `json:"min"`
+	Max      int            `json:"max"`
+}
+
+type PullCardView struct {
+	Character int `json:"character"`
+	Points    int `json:"points"`
 }
 
 // CasinoView — состояние автомата для всех клиентов.
@@ -133,6 +152,9 @@ func BuildView(g *domain.Game, role domain.Role, playerID string) GameView {
 	if g.Casino != nil && g.Current != nil {
 		v.Casino = buildCasinoView(g)
 	}
+	if g.Pull != nil && g.Current != nil {
+		v.Pull = buildPullView(g)
+	}
 
 	for id, p := range g.Players {
 		if id == g.HostID {
@@ -200,7 +222,8 @@ func buildQuestionView(g *domain.Game, ref domain.QuestionRef, role domain.Role)
 	// не раскрывается игрокам и табло (категория/номинал уже видны отдельно).
 	// Секрет-вопрос ведущий видит сразу, чтобы успеть его прочитать.
 	hidden := g.State == domain.StateBidding || g.State == domain.StateSecretPicking ||
-		g.State == domain.StateCasinoOffer || g.State == domain.StateCasino
+		g.State == domain.StateCasinoOffer || g.State == domain.StateCasino ||
+		g.State == domain.StatePullOffer || g.State == domain.StatePull
 	if !hidden || role == domain.RoleHost {
 		qv.Scenes = resolveSceneURLs(g.PackID, q.Scenes)
 	}
@@ -208,6 +231,23 @@ func buildQuestionView(g *domain.Game, ref domain.QuestionRef, role domain.Role)
 		qv.Answer = q.Answer
 	}
 	return qv
+}
+
+func buildPullView(g *domain.Game) *PullView {
+	q := g.Question(*g.Current)
+	p := g.Pull
+	max := 2 * q.Price
+	if max < domain.PullMinPoints {
+		max = domain.PullMinPoints
+	}
+	pv := &PullView{
+		PlayerID: p.PlayerID, Cards: []PullCardView{}, Index: p.Index, Total: domain.PullCards,
+		Taken: p.Taken, Min: domain.PullMinPoints, Max: max,
+	}
+	for i := 0; i < len(p.Cards) && i <= p.Index; i++ {
+		pv.Cards = append(pv.Cards, PullCardView{Character: p.Cards[i].Character, Points: p.Cards[i].Points})
+	}
+	return pv
 }
 
 func buildCasinoView(g *domain.Game) *CasinoView {

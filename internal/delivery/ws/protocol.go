@@ -30,6 +30,10 @@ type bidMsg struct {
 	Amount int `json:"amount"`
 }
 
+type pullSwipeMsg struct {
+	Take bool `json:"take"`
+}
+
 type emoteMsg struct {
 	Emote string `json:"emote"`
 }

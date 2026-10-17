@@ -39,6 +39,13 @@ const (
 	// StateCasino — игрок крутит автомат (до CasinoSpins раз). Когда исход
 	// известен, ведущий закрывает казино — тогда начисляются очки.
 	StateCasino GameState = "casino"
+	// StatePullOffer — открыт вопрос-«крутка»: выбравший решает, листать ли
+	// карточки или ответить на вопрос как обычно (со всеми).
+	StatePullOffer GameState = "pull_offer"
+	// StatePull — игрок листает карточки: «беру» — номинал карточки его,
+	// «дальше» — следующая (назад нельзя), последнюю забирает обязательно.
+	// Очки начисляются, когда ведущий закрывает крутку.
+	StatePull GameState = "pull"
 )
 
 type Role string
@@ -126,6 +133,35 @@ type Game struct {
 
 	// Casino — партия в автомат по текущему вопросу-казино (nil вне казино).
 	Casino *Casino
+	// Pull — карточки текущего вопроса-«крутки» (nil вне крутки).
+	Pull *Pull
+}
+
+const (
+	// PullCards — сколько карточек в крутке (по одной на каждого персонажа).
+	PullCards = 3
+	// PullMinPoints и PullStep — номинал карточки: от PullMinPoints до
+	// 2× номинала вопроса с шагом PullStep.
+	PullMinPoints = 100
+	PullStep      = 50
+	// PullSwipeGap — минимум между свайпами, чтобы экраны доиграли анимацию.
+	PullSwipeGap = 700 * time.Millisecond
+)
+
+// Pull — крутка: карточки и до какой из них игрок долистал.
+type Pull struct {
+	PlayerID string
+	Cards    []PullCard
+	// Index — открытая сейчас карточка; Taken — игрок её забрал.
+	Index       int
+	Taken       bool
+	LastSwipeAt time.Time
+}
+
+// PullCard — карточка: персонаж (номер картинки) и номинал в очках.
+type PullCard struct {
+	Character int
+	Points    int
 }
 
 const (

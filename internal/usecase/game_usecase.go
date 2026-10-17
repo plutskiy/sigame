@@ -75,6 +75,16 @@ type GameUseCase interface {
 	// CloseCasino — ведущий закрывает казино после исхода: начисляются очки
 	// (+CasinoPayout× номинала или −номинал), вопрос уходит с табло.
 	CloseCasino(gameID string) (*domain.Game, error)
+	// AcceptPull / DeclinePull — игрок (или ведущий за него) решает, листать
+	// ли карточки крутки. Отказ открывает вопрос всем как обычный.
+	AcceptPull(gameID, playerID string) (*domain.Game, error)
+	DeclinePull(gameID, playerID string) (*domain.Game, error)
+	// SwipePull: take — забрать открытую карточку, иначе — следующая.
+	// Слишком частые свайпы молча отбрасываются (nil-игра).
+	SwipePull(gameID, playerID string, take bool) (*domain.Game, error)
+	// ClosePull — ведущий закрывает крутку: номинал забранной карточки
+	// начисляется игроку, вопрос уходит с табло.
+	ClosePull(gameID string) (*domain.Game, error)
 	// IsHostSession сообщает, ведущий ли это браузер (ведёт хотя бы одну игру).
 	IsHostSession(sessionID string) bool
 	// Read вызывает fn с игрой под тем же мьютексом, под которым её меняют
@@ -358,6 +368,128 @@ func (u *gameUseCase) CloseCasino(gameID string) (*domain.Game, error) {
 	return g, nil
 }
 
+// pullActor — действие в крутке делает сам игрок или ведущий за него.
+func pullActor(g *domain.Game, playerID string) error {
+	if g.Pull == nil || (playerID != g.Pull.PlayerID && playerID != g.HostID) {
+		return fmt.Errorf("player %s is not playing the pull", playerID)
+	}
+	return nil
+}
+
+// dealPull раскладывает карточки: каждый персонаж по разу в случайном
+// порядке, номиналы — случайные от PullMinPoints до 2× цены с шагом PullStep.
+func dealPull(price int) []domain.PullCard {
+	max := 2 * price
+	if max < domain.PullMinPoints {
+		max = domain.PullMinPoints
+	}
+	steps := (max-domain.PullMinPoints)/domain.PullStep + 1
+	order := []int{0, 1, 2}
+	for i := len(order) - 1; i > 0; i-- {
+		j := randomInt(i + 1)
+		order[i], order[j] = order[j], order[i]
+	}
+	cards := make([]domain.PullCard, domain.PullCards)
+	for i := range cards {
+		cards[i] = domain.PullCard{
+			Character: order[i%len(order)],
+			Points:    domain.PullMinPoints + randomInt(steps)*domain.PullStep,
+		}
+	}
+	return cards
+}
+
+func (u *gameUseCase) AcceptPull(gameID, playerID string) (*domain.Game, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	g, err := u.findByIDLocked(gameID)
+	if err != nil {
+		return nil, err
+	}
+	if g.State != domain.StatePullOffer {
+		return nil, fmt.Errorf("game %s is not offering a pull", gameID)
+	}
+	if err := pullActor(g, playerID); err != nil {
+		return nil, err
+	}
+	g.Pull.Cards = dealPull(g.Question(*g.Current).Price)
+	g.Pull.LastSwipeAt = u.now()
+	g.State = domain.StatePull
+	return g, nil
+}
+
+func (u *gameUseCase) DeclinePull(gameID, playerID string) (*domain.Game, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	g, err := u.findByIDLocked(gameID)
+	if err != nil {
+		return nil, err
+	}
+	if g.State != domain.StatePullOffer {
+		return nil, fmt.Errorf("game %s is not offering a pull", gameID)
+	}
+	if err := pullActor(g, playerID); err != nil {
+		return nil, err
+	}
+	g.Pull = nil
+	g.State = domain.StateQuestionShown
+	return g, nil
+}
+
+func (u *gameUseCase) SwipePull(gameID, playerID string, take bool) (*domain.Game, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	g, err := u.findByIDLocked(gameID)
+	if err != nil {
+		return nil, err
+	}
+	if g.State != domain.StatePull {
+		return nil, fmt.Errorf("game %s is not playing a pull", gameID)
+	}
+	if err := pullActor(g, playerID); err != nil {
+		return nil, err
+	}
+	p := g.Pull
+	if p.Taken {
+		return nil, errors.New("карточка уже забрана")
+	}
+	now := u.now()
+	if now.Sub(p.LastSwipeAt) < domain.PullSwipeGap {
+		return nil, nil
+	}
+	if !take && p.Index >= len(p.Cards)-1 {
+		return nil, errors.New("это последняя карточка — её нужно забрать")
+	}
+	p.LastSwipeAt = now
+	if take {
+		p.Taken = true
+	} else {
+		p.Index++
+	}
+	return g, nil
+}
+
+func (u *gameUseCase) ClosePull(gameID string) (*domain.Game, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	g, err := u.findByIDLocked(gameID)
+	if err != nil {
+		return nil, err
+	}
+	if g.State != domain.StatePull || g.Pull == nil || !g.Pull.Taken {
+		return nil, fmt.Errorf("game %s has no taken pull card", gameID)
+	}
+	if p := g.Players[g.Pull.PlayerID]; p != nil {
+		p.Score += g.Pull.Cards[g.Pull.Index].Points
+	}
+	u.closeQuestion(g, *g.Current)
+	return g, nil
+}
+
 func (u *gameUseCase) IsHostSession(sessionID string) bool {
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -478,6 +610,13 @@ func (u *gameUseCase) SelectQuestion(gameID string, ref domain.QuestionRef) (*do
 		}
 		g.Casino = &domain.Casino{PlayerID: g.CurrentPickerID}
 		g.State = domain.StateCasinoOffer
+	case pack.QuestionPull:
+		if g.Players[g.CurrentPickerID] == nil || g.CurrentPickerID == g.HostID {
+			g.State = domain.StateQuestionShown
+			break
+		}
+		g.Pull = &domain.Pull{PlayerID: g.CurrentPickerID}
+		g.State = domain.StatePullOffer
 	default:
 		g.State = domain.StateQuestionShown
 	}
@@ -723,6 +862,7 @@ func (u *gameUseCase) Judge(gameID string, correct bool) (*domain.Game, error) {
 func (u *gameUseCase) closeQuestion(g *domain.Game, ref domain.QuestionRef) {
 	g.Asked[ref] = true
 	g.Casino = nil
+	g.Pull = nil
 	g.Current = nil
 	g.AnsweringPlayerID = ""
 	g.LockedOut = make(map[string]bool)

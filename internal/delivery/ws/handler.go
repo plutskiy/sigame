@@ -215,6 +215,43 @@ func (h *Handler) handle(c *Client, msgType string, raw []byte) error {
 		}
 		return nil
 
+	case "pull_accept", "pull_decline":
+		act := h.hub.games.AcceptPull
+		if msgType == "pull_decline" {
+			act = h.hub.games.DeclinePull
+		}
+		g, err := act(c.gameID, c.playerID)
+		if err != nil {
+			return err
+		}
+		h.hub.Broadcast(g)
+		return nil
+
+	case "pull_swipe":
+		var m pullSwipeMsg
+		if err := json.Unmarshal(raw, &m); err != nil {
+			return err
+		}
+		g, err := h.hub.games.SwipePull(c.gameID, c.playerID, m.Take)
+		if err != nil {
+			return err
+		}
+		if g != nil { // nil — свайп отброшен (слишком часто)
+			h.hub.Broadcast(g)
+		}
+		return nil
+
+	case "pull_close":
+		if c.role != domain.RoleHost {
+			return errors.New("закрыть крутку может только ведущий")
+		}
+		g, err := h.hub.games.ClosePull(c.gameID)
+		if err != nil {
+			return err
+		}
+		h.hub.Broadcast(g)
+		return nil
+
 	case "casino_close":
 		if c.role != domain.RoleHost {
 			return errors.New("закрыть казино может только ведущий")
