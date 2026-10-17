@@ -49,9 +49,11 @@
 
   <script src="halloween.js"></script>
   <script src="ws.js"></script>
+  <script src="sound.js"></script>
   <script src="casino.js"></script>
   <script>
     noirSwarmPrepare(); // стая мышей для смены вопросов рисуется заранее
+    noirSound.unlockButton(); // браузер даёт звук только после клика по странице
     let ws;
     let shownKey = null;     // какой вопрос (или табло) сейчас нарисован
     let revealedKey = null;  // для какого вопроса уже показан текст (после торгов/секрета)

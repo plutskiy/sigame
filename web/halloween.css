@@ -725,6 +725,14 @@ body > .bat-swarm { position: fixed; inset: 0; z-index: 60; pointer-events: none
 /* Предложение сыграть: барабаны пока в дымке. */
 .casino.offer .casino-reels { filter: saturate(.6) brightness(.75); }
 
+/* Кнопка «Включить звук» на табло: пока браузер не разрешил звук. */
+body > .sound-unlock {
+  position: fixed; right: 14px; bottom: 14px; left: auto; z-index: 70; width: auto; max-width: none;
+  font-size: 15px; padding: 9px 16px; background: var(--night-900); color: var(--cream);
+  box-shadow: inset 0 0 0 2px var(--gold), var(--shadow-hard-sm);
+}
+body > .sound-unlock[hidden] { display: none; }
+
 /* ---------- Телефоны ---------- */
 @media (max-width: 600px) {
   .hw-web { width: 130px; height: 130px; }

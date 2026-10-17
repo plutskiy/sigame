@@ -38,6 +38,7 @@
       this.shown = -1;        // сколько прокруток уже показано
       this.spinningUntil = 0; // до какого момента крутятся барабаны
       this.timer = null;
+      this.offerSounded = false;
 
       el.innerHTML = `<div class="casino casino-${role}">
         <div class="casino-head">
@@ -83,7 +84,11 @@
         this.shown = n;
       } else if (n > this.shown) {
         this.shown = n;
-        this.spin(c.spins[n - 1]);
+        this.spin(c.spins[n - 1], c.won, c.done);
+      }
+      if (g.state === "casino_offer" && !this.offerSounded) {
+        this.offerSounded = true;
+        this.sound("offer");
       }
 
       const left = c.maxSpins - n;
@@ -139,8 +144,27 @@
       }
     }
 
-    // Прокрутка до результата result (номер картинки на каждом барабане).
-    spin(result) {
+    // Звук: на табло — в полную силу, на телефоне — только у самого игрока
+    // казино и тише (в комнате и так играет табло), плюс вибрация.
+    sound(name, opts = {}, buzz) {
+      const g = this.g;
+      const mine = this.role === "player" && g && g.casino && g.yourPlayerId === g.casino.playerId;
+      if (!window.noirSound || (this.role !== "display" && !mine)) return;
+      noirSound.play(name, { ...opts, volume: this.role === "display" ? 1 : 0.55 });
+      if (mine && buzz && navigator.vibrate) setTimeout(() => navigator.vibrate(buzz), opts.delayMs || 0);
+    }
+
+    // Прокрутка до результата result (номер картинки на каждом барабане);
+    // won/done — исход этой прокрутки (для звука в конце).
+    spin(result, won, done) {
+      const last = reduced() ? 0 : STOP_MS[REELS - 1];
+      this.sound("lever", {}, 30);
+      if (!reduced()) {
+        this.sound("ticks", { arg: last });
+        STOP_MS.forEach((ms, i) => this.sound("stop", { delayMs: ms, arg: i }, 25));
+      }
+      if (won) this.sound("jackpot", { delayMs: last + 120 }, [80, 60, 80, 60, 200]);
+      else if (done) this.sound("lose", { delayMs: last + 200 }, 300);
       if (reduced()) {
         result.forEach((s, i) => restStrip(this.strips[i], s));
         return;
