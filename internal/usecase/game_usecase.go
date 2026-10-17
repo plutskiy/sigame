@@ -63,6 +63,16 @@ type GameUseCase interface {
 	// Emote показывает эмоцию игрока вместо его аватарки на EmoteTTL. Слишком
 	// частые эмоции молча отбрасываются — тогда возвращается nil-игра (рассылать нечего).
 	Emote(gameID, playerID, emote string) (*domain.Game, error)
+	// AcceptCasino / DeclineCasino — игрок (или ведущий за него) решает,
+	// играть ли в казино. Отказ открывает вопрос всем как обычный.
+	AcceptCasino(gameID, playerID string) (*domain.Game, error)
+	DeclineCasino(gameID, playerID string) (*domain.Game, error)
+	// SpinCasino крутит автомат. Слишком частые прокрутки молча
+	// отбрасываются (nil-игра — рассылать нечего).
+	SpinCasino(gameID, playerID string) (*domain.Game, error)
+	// CloseCasino — ведущий закрывает казино после исхода: начисляются очки
+	// (+CasinoPayout× номинала или −номинал), вопрос уходит с табло.
+	CloseCasino(gameID string) (*domain.Game, error)
 	// IsHostSession сообщает, ведущий ли это браузер (ведёт хотя бы одну игру).
 	IsHostSession(sessionID string) bool
 	// Read вызывает fn с игрой под тем же мьютексом, под которым её меняют
@@ -241,6 +251,111 @@ func (u *gameUseCase) Emote(gameID, playerID, emote string) (*domain.Game, error
 	return g, nil
 }
 
+// casinoActor проверяет, что действие в казино делает сам игрок казино или
+// ведущий (за игрока, если у того сел телефон).
+func casinoActor(g *domain.Game, playerID string) error {
+	if g.Casino == nil || (playerID != g.Casino.PlayerID && playerID != g.HostID) {
+		return fmt.Errorf("player %s is not playing the casino", playerID)
+	}
+	return nil
+}
+
+func (u *gameUseCase) AcceptCasino(gameID, playerID string) (*domain.Game, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	g, err := u.findByIDLocked(gameID)
+	if err != nil {
+		return nil, err
+	}
+	if g.State != domain.StateCasinoOffer {
+		return nil, fmt.Errorf("game %s is not offering a casino", gameID)
+	}
+	if err := casinoActor(g, playerID); err != nil {
+		return nil, err
+	}
+	g.State = domain.StateCasino
+	return g, nil
+}
+
+func (u *gameUseCase) DeclineCasino(gameID, playerID string) (*domain.Game, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	g, err := u.findByIDLocked(gameID)
+	if err != nil {
+		return nil, err
+	}
+	if g.State != domain.StateCasinoOffer {
+		return nil, fmt.Errorf("game %s is not offering a casino", gameID)
+	}
+	if err := casinoActor(g, playerID); err != nil {
+		return nil, err
+	}
+	g.Casino = nil
+	g.State = domain.StateQuestionShown
+	return g, nil
+}
+
+func (u *gameUseCase) SpinCasino(gameID, playerID string) (*domain.Game, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	g, err := u.findByIDLocked(gameID)
+	if err != nil {
+		return nil, err
+	}
+	if g.State != domain.StateCasino {
+		return nil, fmt.Errorf("game %s is not playing a casino", gameID)
+	}
+	if err := casinoActor(g, playerID); err != nil {
+		return nil, err
+	}
+	c := g.Casino
+	if c.Done {
+		return nil, fmt.Errorf("casino is over")
+	}
+	now := u.now()
+	if !c.LastSpinAt.IsZero() && now.Sub(c.LastSpinAt) < domain.CasinoSpinGap {
+		return nil, nil
+	}
+
+	var spin [domain.CasinoReels]int
+	same := true
+	for i := range spin {
+		spin[i] = randomInt(domain.CasinoSymbols)
+		same = same && spin[i] == spin[0]
+	}
+	c.Spins = append(c.Spins, spin)
+	c.LastSpinAt = now
+	c.Won = same
+	c.Done = same || len(c.Spins) >= domain.CasinoSpins
+	return g, nil
+}
+
+func (u *gameUseCase) CloseCasino(gameID string) (*domain.Game, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	g, err := u.findByIDLocked(gameID)
+	if err != nil {
+		return nil, err
+	}
+	if g.State != domain.StateCasino || g.Casino == nil || !g.Casino.Done {
+		return nil, fmt.Errorf("game %s has no finished casino", gameID)
+	}
+	q := g.Question(*g.Current)
+	if p := g.Players[g.Casino.PlayerID]; p != nil {
+		if g.Casino.Won {
+			p.Score += domain.CasinoPayout * q.Price
+		} else {
+			p.Score -= q.Price
+		}
+	}
+	u.closeQuestion(g, *g.Current)
+	return g, nil
+}
+
 func (u *gameUseCase) IsHostSession(sessionID string) bool {
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -348,6 +463,14 @@ func (u *gameUseCase) SelectQuestion(gameID string, ref domain.QuestionRef) (*do
 		}
 	case pack.QuestionSecret:
 		g.State = domain.StateSecretPicking
+	case pack.QuestionCasino:
+		// Предложить некому (никто ещё не брал вопрос и игроков нет) — обычный вопрос.
+		if g.Players[g.CurrentPickerID] == nil || g.CurrentPickerID == g.HostID {
+			g.State = domain.StateQuestionShown
+			break
+		}
+		g.Casino = &domain.Casino{PlayerID: g.CurrentPickerID}
+		g.State = domain.StateCasinoOffer
 	default:
 		g.State = domain.StateQuestionShown
 	}
@@ -592,6 +715,7 @@ func (u *gameUseCase) Judge(gameID string, correct bool) (*domain.Game, error) {
 // (или завершает раунд/игру, если вопросов больше не осталось).
 func (u *gameUseCase) closeQuestion(g *domain.Game, ref domain.QuestionRef) {
 	g.Asked[ref] = true
+	g.Casino = nil
 	g.Current = nil
 	g.AnsweringPlayerID = ""
 	g.LockedOut = make(map[string]bool)

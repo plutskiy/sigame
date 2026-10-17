@@ -37,6 +37,9 @@
   img.scene, video.scene { max-width: 100%; max-height: 40vh; border: 4px solid var(--paper-300); outline: 2px solid #000; }
   .answer { margin: 14px 0; font-size: 22px; color: var(--cream); }
   .answer .kicker { color: var(--green); margin-right: 8px; }
+  .casino-status ol { list-style: none; padding: 0; margin: 8px 0; display: flex; gap: 14px; flex-wrap: wrap; }
+  .casino-status li { display: flex; align-items: center; gap: 4px; font-family: var(--font-label); }
+  .casino-status img { width: 40px; height: 40px; object-fit: contain; }
   .judge { display: flex; gap: 12px; flex-wrap: wrap; }
   .judge button { font-size: 20px; padding: 12px 26px; }
   .bidding-status { font-size: 16px; margin: 10px 0; }
@@ -100,6 +103,7 @@
 
   <script src="halloween.js"></script>
   <script src="ws.js"></script>
+  <script src="casino.js"></script>
   <script>
     noirSwarmPrepare(); // стая мышей для смены вопросов рисуется заранее
     let ws;
@@ -183,7 +187,8 @@
 
       // Сцены перерисовываем только для нового вопроса, чтобы не сбрасывать анимацию чтения.
       const key = questionKey(g);
-      const caption = g.state === "bidding" ? "торги" : g.state === "secret_picking" ? "секрет — выберите получателя" : "вопрос открыт";
+      const caption = g.state === "bidding" ? "торги" : g.state === "secret_picking" ? "секрет — выберите получателя"
+        : g.state === "casino_offer" ? "казино — игрок решает" : g.state === "casino" ? "казино" : "вопрос открыт";
       if (key !== shownKey) {
         shownKey = key;
         const scenes = g.current.scenes && g.current.scenes.length ? readingScenesHtml(g.current.scenes) : "";
@@ -204,6 +209,7 @@
       if (g.state === "secret_picking") {
         html += secretPickerHtml(g);
       }
+      if (g.casino) html += casinoStatusHtml(g);
       if (g.current.answer) html += `<div class="answer"><span class="kicker">Ответ</span>${escapeHtml(g.current.answer)}</div>`;
       if (g.state === "answering") {
         html += `<div class="judge">
@@ -212,6 +218,25 @@
         </div>`;
       }
       document.getElementById("controls").innerHTML = html;
+    }
+
+    // Казино: кто играет, что выпало; ведущий может решить за игрока
+    // (если у того сел телефон) и закрывает казино, когда исход известен.
+    function casinoStatusHtml(g) {
+      const c = g.casino;
+      const p = g.players.find(x => x.id === c.playerId);
+      const name = p ? escapeHtml(p.name) : "Игрок";
+      const sym = (s) => `<img src="assets/halloween/${CASINO_SYMBOLS[s].file}.webp" alt="${CASINO_SYMBOLS[s].name}">`;
+      if (g.state === "casino_offer") {
+        return `<div class="casino-status"><p>${name} решает, играть ли в казино (×2: +${c.prize}, проигрыш: −${c.loss}).</p>
+          <div class="judge"><button onclick="ws.casinoAccept()">Играет</button>
+          <button class="ghost" onclick="ws.casinoDecline()">Отказ — вопрос всем</button></div></div>`;
+      }
+      const spins = c.spins.map((s, i) => `<li>${i + 1}: ${s.map(sym).join("")}</li>`).join("");
+      const outcome = c.won ? `Джекпот! ${name} получит +${c.prize}`
+        : c.done ? `Не повезло: ${name} теряет ${c.loss}` : `${name} крутит: попыток осталось ${c.maxSpins - c.spins.length}`;
+      return `<div class="casino-status"><p>${outcome}</p>${spins ? `<ol>${spins}</ol>` : ""}
+        ${c.done ? `<div class="judge"><button class="ok" onclick="ws.casinoClose()">Закрыть казино</button></div>` : ""}</div>`;
     }
 
     // Статус торгов: номинал, текущий максимум, кто ещё в деле.

@@ -20,6 +20,7 @@
   /* Пока игрок отвечает, вопрос занимает верх, под ним — плашка «Отвечает…» (44% высоты). */
   #arena.answering #stage { flex: 0 0 56%; }
   #arena.answering .scene-text { font-size: clamp(20px, 3vw, 46px); }
+  #stage .casino { justify-content: center; }
   .question-price { font-size: clamp(22px, 3vw, 44px); }
   .scene-text { font-size: clamp(24px, 4vw, 64px); max-width: 1400px; }
   img.scene, video.scene { max-width: 90%; max-height: 48vh; border: 6px solid var(--paper-300); outline: 2px solid #000; box-shadow: var(--shadow-hard); filter: contrast(1.05) saturate(.9); }
@@ -48,11 +49,13 @@
 
   <script src="halloween.js"></script>
   <script src="ws.js"></script>
+  <script src="casino.js"></script>
   <script>
     noirSwarmPrepare(); // стая мышей для смены вопросов рисуется заранее
     let ws;
     let shownKey = null;     // какой вопрос (или табло) сейчас нарисован
     let revealedKey = null;  // для какого вопроса уже показан текст (после торгов/секрета)
+    let casino = null;       // автомат вопроса-казино, пока он на табло
     let splashFor = null;    // для кого показана плашка «Отвечает…»
     let retryTimer = null;
     let seen = false;        // первая отрисовка после загрузки — без стаи мышей
@@ -144,6 +147,18 @@
         // только что раскрылся после торгов/выбора секрета — иначе анимация
         // чтения началась бы заново при каждом нажатии кнопки игроком.
         const key = "q" + questionKey(g);
+        // Вопрос-казино: вместо вопроса на табло — игровой автомат.
+        if (g.state === "casino_offer" || g.state === "casino") {
+          if (!casino || shownKey !== key) {
+            shownKey = key;
+            el.innerHTML = "";
+            casino = new CasinoMachine(el, "display");
+          }
+          casino.update(g);
+          el.classList.remove("paused");
+          return;
+        }
+        casino = null;
         const revealed = g.state !== "bidding" && g.state !== "secret_picking";
         if (key !== shownKey || (revealed && revealedKey !== key)) {
           shownKey = key;
@@ -160,6 +175,7 @@
         return;
       }
       shownKey = null;
+      casino = null;
       el.classList.remove("paused");
       el.innerHTML = g.round ? boardHtml(g, false) : lobbyHtml(g);
     }

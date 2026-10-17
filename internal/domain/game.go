@@ -33,6 +33,12 @@ const (
 	// StateSecretPicking — открыт вопрос-секрет: ведущий выбирает, кому из
 	// игроков (кроме выбравшего вопрос) его отдать.
 	StateSecretPicking GameState = "secret_picking"
+	// StateCasinoOffer — открыт вопрос-казино: выбравший его игрок решает,
+	// сыграть ли в автомат или ответить на вопрос как обычно (со всеми).
+	StateCasinoOffer GameState = "casino_offer"
+	// StateCasino — игрок крутит автомат (до CasinoSpins раз). Когда исход
+	// известен, ведущий закрывает казино — тогда начисляются очки.
+	StateCasino GameState = "casino"
 )
 
 type Role string
@@ -117,6 +123,34 @@ type Game struct {
 	// WinningBid — ставка, за которую отвечает победитель аукциона; это сумма
 	// начисления/списания в Judge для вопроса-аукциона вместо номинала.
 	WinningBid int
+
+	// Casino — партия в автомат по текущему вопросу-казино (nil вне казино).
+	Casino *Casino
+}
+
+const (
+	// CasinoSpins — сколько раз можно крутить автомат.
+	CasinoSpins = 3
+	// CasinoSymbols — сколько разных картинок на барабанах.
+	CasinoSymbols = 4
+	// CasinoReels — сколько барабанов; выигрыш — все картинки одинаковые.
+	CasinoReels = 3
+	// CasinoPayout — во сколько раз номинала выигрыш; проигрыш — минус номинал.
+	CasinoPayout = 2
+	// CasinoSpinGap — минимум между прокрутками, чтобы все экраны успели
+	// доиграть анимацию барабанов.
+	CasinoSpinGap = 2500 * time.Millisecond
+)
+
+// Casino — партия в автомат.
+type Casino struct {
+	PlayerID string
+	// Spins — результаты прокруток: номера картинок на каждом барабане.
+	Spins [][CasinoReels]int
+	// Won — выпали одинаковые картинки; Done — исход известен (выиграл или
+	// кончились прокрутки).
+	Won, Done  bool
+	LastSpinAt time.Time
 }
 
 func NewGame(id, code, packID string, p *pack.Package, hostID string) *Game {

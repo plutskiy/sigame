@@ -31,6 +31,9 @@ const (
 	// QuestionSecret — вопрос-секрет: ведущий сам назначает, кто отвечает,
 	// не раскрывая вопрос остальным до назначения.
 	QuestionSecret QuestionType = "secret"
+	// QuestionCasino — вопрос-казино: тому, чья очередь выбирать, до показа
+	// вопроса предлагают сыграть в игровой автомат вместо ответа.
+	QuestionCasino QuestionType = "casino"
 )
 
 type Question struct {

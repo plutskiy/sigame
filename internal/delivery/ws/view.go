@@ -31,6 +31,20 @@ type GameView struct {
 	CurrentPickerID string `json:"currentPickerId,omitempty"`
 	// Bidding — статус аукциона, заполняется только пока State == "bidding".
 	Bidding *BiddingView `json:"bidding,omitempty"`
+	// Casino — партия в автомат, пока идёт вопрос-казино.
+	Casino *CasinoView `json:"casino,omitempty"`
+}
+
+// CasinoView — состояние автомата для всех клиентов.
+type CasinoView struct {
+	PlayerID string  `json:"playerId"`
+	Spins    [][]int `json:"spins"`    // номера картинок по барабанам
+	MaxSpins int     `json:"maxSpins"` // сколько прокруток всего
+	Symbols  int     `json:"symbols"`  // сколько разных картинок
+	Won      bool    `json:"won"`
+	Done     bool    `json:"done"`
+	Prize    int     `json:"prize"` // выигрыш при джекпоте
+	Loss     int     `json:"loss"`  // потеря при проигрыше
 }
 
 // BiddingView — статус текущего аукциона для всех клиентов.
@@ -116,6 +130,9 @@ func BuildView(g *domain.Game, role domain.Role, playerID string) GameView {
 	if g.State == domain.StateBidding {
 		v.Bidding = buildBiddingView(g)
 	}
+	if g.Casino != nil && g.Current != nil {
+		v.Casino = buildCasinoView(g)
+	}
 
 	for id, p := range g.Players {
 		if id == g.HostID {
@@ -182,7 +199,8 @@ func buildQuestionView(g *domain.Game, ref domain.QuestionRef, role domain.Role)
 	// Пока идёт аукцион или ведущий выбирает получателя секрета, сам вопрос
 	// не раскрывается игрокам и табло (категория/номинал уже видны отдельно).
 	// Секрет-вопрос ведущий видит сразу, чтобы успеть его прочитать.
-	hidden := g.State == domain.StateBidding || g.State == domain.StateSecretPicking
+	hidden := g.State == domain.StateBidding || g.State == domain.StateSecretPicking ||
+		g.State == domain.StateCasinoOffer || g.State == domain.StateCasino
 	if !hidden || role == domain.RoleHost {
 		qv.Scenes = resolveSceneURLs(g.PackID, q.Scenes)
 	}
@@ -190,6 +208,19 @@ func buildQuestionView(g *domain.Game, ref domain.QuestionRef, role domain.Role)
 		qv.Answer = q.Answer
 	}
 	return qv
+}
+
+func buildCasinoView(g *domain.Game) *CasinoView {
+	q := g.Question(*g.Current)
+	c := g.Casino
+	cv := &CasinoView{
+		PlayerID: c.PlayerID, Spins: [][]int{}, MaxSpins: domain.CasinoSpins, Symbols: domain.CasinoSymbols,
+		Won: c.Won, Done: c.Done, Prize: domain.CasinoPayout * q.Price, Loss: q.Price,
+	}
+	for _, s := range c.Spins {
+		cv.Spins = append(cv.Spins, append([]int(nil), s[:]...))
+	}
+	return cv
 }
 
 // buildBiddingView собирает статус аукциона для всех допущенных игроков

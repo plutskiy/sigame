@@ -200,6 +200,32 @@ func (h *Handler) handle(c *Client, msgType string, raw []byte) error {
 		}
 		return nil
 
+	case "casino_accept", "casino_decline", "casino_spin":
+		act := map[string]func(string, string) (*domain.Game, error){
+			"casino_accept":  h.hub.games.AcceptCasino,
+			"casino_decline": h.hub.games.DeclineCasino,
+			"casino_spin":    h.hub.games.SpinCasino,
+		}[msgType]
+		g, err := act(c.gameID, c.playerID)
+		if err != nil {
+			return err
+		}
+		if g != nil { // nil — прокрутка отброшена (слишком часто)
+			h.hub.Broadcast(g)
+		}
+		return nil
+
+	case "casino_close":
+		if c.role != domain.RoleHost {
+			return errors.New("закрыть казино может только ведущий")
+		}
+		g, err := h.hub.games.CloseCasino(c.gameID)
+		if err != nil {
+			return err
+		}
+		h.hub.Broadcast(g)
+		return nil
+
 	case "assign_secret":
 		var m assignSecretMsg
 		if err := json.Unmarshal(raw, &m); err != nil {

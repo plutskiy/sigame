@@ -40,6 +40,8 @@
   .bid-box .bid-buttons button { flex: 1; }
   .wait-msg { display: none; margin-top: 26px; font-size: 18px; color: var(--paper-ink); text-transform: uppercase; letter-spacing: .08em; }
   .wait-msg.shown { display: block; }
+  .casino-box { width: 100%; margin-top: 18px; }
+  .casino-box:empty { display: none; }
   /* Эмоции — внизу экрана, два ряда по пять. */
   /* Если реакций ведущего много, ряд прокручивается. */
   .emote-bar { margin-top: auto; padding-top: 22px; display: grid; grid-template-columns: repeat(5, 52px); gap: 8px; justify-content: center; max-height: 200px; overflow-y: auto; }
@@ -76,12 +78,14 @@
     </div>
     <button id="buzz" onclick="ws.buzz()" disabled>Ответить</button>
     <div id="bidBox" class="bid-box"></div>
+    <div id="casinoBox" class="casino-box"></div>
     <div id="waitMsg" class="wait-msg"></div>
     <div id="emotes" class="emote-bar" role="group" aria-label="Эмоции"></div>
   </div>
 
   <script src="halloween.js"></script>
   <script src="ws.js"></script>
+  <script src="casino.js"></script>
   <script>
     // Задержка перед тем, как кнопка «Ответить» загорается после показа вопроса.
     // Не зависит от анимации чтения текста на табло.
@@ -96,6 +100,7 @@
     let qKey = "";      // вопрос, для которого отсчитана задержка
     let readyAt = 0;    // когда можно жать кнопку (Date.now())
     let readyTimer = null;
+    let prevState = "";
     let myAvatar = "";  // URL загруженной аватарки (до входа в игру)
 
     let retryTimer = null;
@@ -140,7 +145,11 @@
         // На табло вопрос сначала закрывает стая мышей — отсчёт идёт после неё.
         readyAt = key ? Date.now() + noirSwarmMs() + BUZZ_DELAY_MS : 0;
         bidAmount = 0;
+      } else if (prevState === "casino_offer" && g.state === "question_shown") {
+        // От казино отказались — вопрос только сейчас появился на табло.
+        readyAt = Date.now() + BUZZ_DELAY_MS;
       }
+      prevState = g.state;
       updateBuzz();
     }
 
@@ -172,10 +181,29 @@
         btn.disabled = !allowed;
       }
       btn.classList.toggle("answering", g.answeringPlayerId === myId);
-      btn.style.display = g.state === "bidding" || g.state === "secret_picking" ? "none" : "";
+      const inCasino = g.state === "casino_offer" || g.state === "casino";
+      btn.style.display = g.state === "bidding" || g.state === "secret_picking" || inCasino ? "none" : "";
+      updateCasino(g, inCasino);
 
       updateBidBox(g, me);
       updateWaitMsg(g, me);
+    }
+
+    // ---------- Казино: автомат на телефоне, кнопки — у того, кому оно выпало ----------
+
+    let casino = null, casinoKey = null;
+    function updateCasino(g, inCasino) {
+      const box = document.getElementById("casinoBox");
+      if (!inCasino) { casino = null; casinoKey = null; box.innerHTML = ""; return; }
+      const key = questionKey(g);
+      if (!casino || casinoKey !== key) {
+        casinoKey = key;
+        casino = new CasinoMachine(box, "player", {
+          onSpin: () => ws.casinoSpin(),
+          onDecide: (yes) => (yes ? ws.casinoAccept() : ws.casinoDecline()),
+        });
+      }
+      casino.update(g);
     }
 
     // ---------- Торги (вопрос-аукцион) ----------

@@ -42,6 +42,10 @@ function connectGame({ onState, onError, onOpen }) {
     passBid: () => send({ type: "pass_bid" }),
     assignSecret: (playerId) => send({ type: "assign_secret", playerId }),
     emote: (emote) => send({ type: "emote", emote }),
+    casinoAccept: () => send({ type: "casino_accept" }),
+    casinoDecline: () => send({ type: "casino_decline" }),
+    casinoSpin: () => send({ type: "casino_spin" }),
+    casinoClose: () => send({ type: "casino_close" }),
     close: () => { stopped = true; if (socket) socket.close(); },
   };
   open();
@@ -114,7 +118,8 @@ function boardHtml(g, clickable) {
       if (!q || q.asked) { html += `<div class="board-cell asked"></div>`; continue; }
       const pick = clickable ? ` role="button" tabindex="0" aria-label="${escapeHtml(t.name)}, ${q.price}" onclick="ws.selectQuestion(${g.currentRound},${ti},${qi})"` : "";
       const badge = q.type === "stake" ? `<span class="board-badge" title="Вопрос со ставкой">★</span>`
-        : q.type === "secret" ? `<span class="board-badge" title="Вопрос с секретом">?</span>` : "";
+        : q.type === "secret" ? `<span class="board-badge" title="Вопрос с секретом">?</span>`
+        : q.type === "casino" ? `<span class="board-badge" title="Вопрос-казино">777</span>` : "";
       html += `<div class="board-cell"${pick}>${badge}<span class="plate">${q.price}</span></div>`;
     }
   });
