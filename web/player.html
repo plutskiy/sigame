@@ -145,7 +145,8 @@
         qKey = key;
         // На табло сначала секунду виден выбранный вопрос, потом его закрывает
         // стая мышей — отсчёт идёт после них.
-        readyAt = key ? Date.now() + PICK_MS + noirSwarmMs() + BUZZ_DELAY_MS : 0;
+        const pickMs = typeof PICK_MS === "number" ? PICK_MS : 0; // нет — старый ws.js из кэша
+        readyAt = key ? Date.now() + pickMs + noirSwarmMs() + BUZZ_DELAY_MS : 0;
         bidAmount = 0;
       } else if (prevState === "casino_offer" && g.state === "question_shown") {
         // От казино отказались — вопрос только сейчас появился на табло.

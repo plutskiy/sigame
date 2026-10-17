@@ -5,6 +5,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"path"
 
 	qrcode "github.com/skip2/go-qrcode"
 
@@ -36,7 +37,7 @@ func main() {
 	mux.HandleFunc("/join-info", joinInfo)
 	mux.HandleFunc("/join-qr.png", joinQR)
 	mux.Handle("/media/", http.StripPrefix("/media/", http.FileServer(http.Dir("internal/pack/example"))))
-	mux.Handle("/", http.FileServer(http.Dir("web")))
+	mux.Handle("/", noCache(http.FileServer(http.Dir("web"))))
 
 	for _, u := range playerURLs() {
 		log.Printf("игроки заходят на %s", u)
@@ -50,6 +51,19 @@ const port = ":8080"
 
 // reactionsDir — куда сохраняются реакции, загруженные ведущим.
 const reactionsDir = "data/reactions"
+
+// noCache просит браузер перепроверять страницы, скрипты и стили при каждой
+// загрузке (сервер ответит 304, если файл не менялся). Иначе после обновления
+// браузер мог взять старый ws.js из кэша к новой странице — и игра ломалась.
+func noCache(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch path.Ext(r.URL.Path) {
+		case "", ".html", ".js", ".css":
+			w.Header().Set("Cache-Control", "no-cache")
+		}
+		next.ServeHTTP(w, r)
+	})
+}
 
 // joinInfo отдаёт адреса страницы игрока в локальной сети — табло и
 // ведущий показывают их в лобби, чтобы телефоны зашли без кода игры.

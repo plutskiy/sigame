@@ -123,6 +123,8 @@
     // подменяем содержимое, а чтение вопроса начинается, когда стая улетела.
     // Состояния, пришедшие во время пролёта, рисуем, когда экран закрыт.
     let latest = null, covering = false;
+    // PICK_MS — из ws.js; если браузер подсунул старый ws.js из кэша, его нет.
+    const pickMs = () => (typeof PICK_MS === "number" ? PICK_MS : 0);
     function renderStage(g) {
       latest = g;
       if (covering) return;
@@ -131,16 +133,29 @@
       const changed = key ? key !== shownKey : !!shownKey;
       if (seen && changed) {
         covering = true;
-        // Новый вопрос: сначала секунду показываем на табло, какой выбран.
-        const pick = key ? showPickedQuestion(el, g) : Promise.resolve();
-        pick.then(() => {
-          if (!noirSwarmMs()) { covering = false; drawStage(latest); return; }
-          noirBatSwarm(key ? 1 : -1, () => {
-            covering = false;
-            el.classList.add("held");
-            drawStage(latest);
-          }).then(() => { if (!covering) el.classList.remove("held"); });
-        });
+        // Что бы ни случилось с анимацией (ошибка, старый скрипт из кэша),
+        // экран не должен застрять: рисуем как есть — сразу или по страховке.
+        const reveal = () => {
+          clearTimeout(guard);
+          if (!covering) return;
+          covering = false;
+          drawStage(latest);
+        };
+        const guard = setTimeout(() => { el.classList.remove("held"); reveal(); }, pickMs() + noirSwarmMs() + 1500);
+        try {
+          // Новый вопрос: сначала секунду показываем на табло, какой выбран.
+          const pick = key ? showPickedQuestion(el, g) : Promise.resolve();
+          pick.then(() => {
+            if (!noirSwarmMs()) { reveal(); return; }
+            noirBatSwarm(key ? 1 : -1, () => {
+              el.classList.add("held");
+              reveal();
+            }).then(() => { if (!covering) el.classList.remove("held"); });
+          }).catch((e) => { console.error(e); reveal(); });
+        } catch (e) {
+          console.error(e);
+          reveal();
+        }
         return;
       }
       drawStage(g);

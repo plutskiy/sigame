@@ -159,6 +159,8 @@
     // Вопрос появился или ушёл — экран закрывает стая мышей, под ней меняем
     // табло на вопрос (и обратно), чтение начинается, когда стая улетела.
     let latest = null, covering = false;
+    // PICK_MS — из ws.js; если браузер подсунул старый ws.js из кэша, его нет.
+    const pickMs = () => (typeof PICK_MS === "number" ? PICK_MS : 0);
     function renderPlay(g) {
       latest = g;
       if (covering) return;
@@ -167,16 +169,28 @@
       if (seen && changed) {
         covering = true;
         const q = document.getElementById("question");
-        // Как на табло: секунду видно, какой вопрос выбран, потом стая.
-        const pick = key ? showPickedQuestion(document.getElementById("board"), g) : Promise.resolve();
-        pick.then(() => {
-          if (!noirSwarmMs()) { covering = false; drawPlay(latest); return; }
-          noirBatSwarm(key ? 1 : -1, () => {
-            covering = false;
-            q.classList.add("held");
-            drawPlay(latest);
-          }).then(() => { if (!covering) q.classList.remove("held"); });
-        });
+        // Экран не должен застрять, даже если анимация упала (см. табло).
+        const reveal = () => {
+          clearTimeout(guard);
+          if (!covering) return;
+          covering = false;
+          drawPlay(latest);
+        };
+        const guard = setTimeout(() => { q.classList.remove("held"); reveal(); }, pickMs() + noirSwarmMs() + 1500);
+        try {
+          // Как на табло: секунду видно, какой вопрос выбран, потом стая.
+          const pick = key ? showPickedQuestion(document.getElementById("board"), g) : Promise.resolve();
+          pick.then(() => {
+            if (!noirSwarmMs()) { reveal(); return; }
+            noirBatSwarm(key ? 1 : -1, () => {
+              q.classList.add("held");
+              reveal();
+            }).then(() => { if (!covering) q.classList.remove("held"); });
+          }).catch((e) => { console.error(e); reveal(); });
+        } catch (e) {
+          console.error(e);
+          reveal();
+        }
         return;
       }
       drawPlay(g);
