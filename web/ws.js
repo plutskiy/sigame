@@ -112,7 +112,7 @@ function boardHtml(g, clickable) {
     </span></div>
     <div class="board${clickable ? " board-click" : ""}" style="--cols:${cols};--rows:${themes.length}">`;
   themes.forEach((t, ti) => {
-    html += `<div class="board-theme cat-${ti % 5}">${escapeHtml(t.name)}</div>`;
+    html += `<div class="board-theme cat-${ti % 5}" data-t="${ti}">${escapeHtml(t.name)}</div>`;
     for (let qi = 0; qi < cols; qi++) {
       const q = t.questions[qi];
       if (!q || q.asked) { html += `<div class="board-cell asked"></div>`; continue; }
@@ -120,10 +120,35 @@ function boardHtml(g, clickable) {
       const badge = q.type === "stake" ? `<span class="board-badge" title="Вопрос со ставкой">★</span>`
         : q.type === "secret" ? `<span class="board-badge" title="Вопрос с секретом">?</span>`
         : q.type === "casino" ? `<span class="board-badge" title="Вопрос-казино">777</span>` : "";
-      html += `<div class="board-cell"${pick}>${badge}<span class="plate">${q.price}</span></div>`;
+      html += `<div class="board-cell" data-t="${ti}" data-q="${qi}"${pick}>${badge}<span class="plate">${q.price}</span></div>`;
     }
   });
   return html + "</div></div></div>";
+}
+
+// Сколько показывается выбранный вопрос на табло, прежде чем налетит стая
+// мышей (игроки учитывают это в задержке кнопки «Ответить»).
+const PICK_MS = 1100;
+
+// Показать в container, какой вопрос выбран: клетка g.current приподнимается
+// и загорается, строка её темы подсвечивается, остальное табло тускнеет.
+// Промис выполняется, когда показ закончен; если табло не на экране — сразу.
+function showPickedQuestion(container, g) {
+  const c = g.current;
+  const board = c && container.querySelector(".board");
+  const cell = board && board.querySelector(`.board-cell[data-t="${c.theme}"][data-q="${c.question}"]`);
+  if (!cell) return Promise.resolve();
+  // Клетка у края табло растёт внутрь, иначе её срезал бы край пергамента.
+  const b = board.getBoundingClientRect(), r = cell.getBoundingClientRect();
+  const x = r.right > b.right - 4 ? "right" : r.left < b.left + 4 ? "left" : "center";
+  const y = r.bottom > b.bottom - 4 ? "bottom" : r.top < b.top + 4 ? "top" : "center";
+  cell.style.transformOrigin = `${x} ${y}`;
+  board.classList.add("picking");
+  cell.classList.add("picked");
+  const theme = board.querySelector(`.board-theme[data-t="${c.theme}"]`);
+  if (theme) theme.classList.add("picked");
+  if (window.noirSound) noirSound.play("pick");
+  return new Promise((resolve) => setTimeout(resolve, PICK_MS));
 }
 
 // Нижний ряд карточек игроков.

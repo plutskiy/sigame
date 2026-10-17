@@ -143,8 +143,9 @@
       const key = questionKey(g);
       if (key !== qKey) {
         qKey = key;
-        // На табло вопрос сначала закрывает стая мышей — отсчёт идёт после неё.
-        readyAt = key ? Date.now() + noirSwarmMs() + BUZZ_DELAY_MS : 0;
+        // На табло сначала секунду виден выбранный вопрос, потом его закрывает
+        // стая мышей — отсчёт идёт после них.
+        readyAt = key ? Date.now() + PICK_MS + noirSwarmMs() + BUZZ_DELAY_MS : 0;
         bidAmount = 0;
       } else if (prevState === "casino_offer" && g.state === "question_shown") {
         // От казино отказались — вопрос только сейчас появился на табло.

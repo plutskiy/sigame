@@ -129,13 +129,18 @@
       const el = document.getElementById("stage");
       const key = g.current ? "q" + questionKey(g) : null;
       const changed = key ? key !== shownKey : !!shownKey;
-      if (seen && changed && noirSwarmMs()) {
+      if (seen && changed) {
         covering = true;
-        noirBatSwarm(key ? 1 : -1, () => {
-          covering = false;
-          el.classList.add("held");
-          drawStage(latest);
-        }).then(() => { if (!covering) el.classList.remove("held"); });
+        // Новый вопрос: сначала секунду показываем на табло, какой выбран.
+        const pick = key ? showPickedQuestion(el, g) : Promise.resolve();
+        pick.then(() => {
+          if (!noirSwarmMs()) { covering = false; drawStage(latest); return; }
+          noirBatSwarm(key ? 1 : -1, () => {
+            covering = false;
+            el.classList.add("held");
+            drawStage(latest);
+          }).then(() => { if (!covering) el.classList.remove("held"); });
+        });
         return;
       }
       drawStage(g);

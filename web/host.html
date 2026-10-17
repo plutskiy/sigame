@@ -162,14 +162,19 @@
       if (covering) return;
       const key = g.current ? questionKey(g) : null;
       const changed = key ? key !== shownKey : !!shownKey;
-      if (seen && changed && noirSwarmMs()) {
+      if (seen && changed) {
         covering = true;
         const q = document.getElementById("question");
-        noirBatSwarm(key ? 1 : -1, () => {
-          covering = false;
-          q.classList.add("held");
-          drawPlay(latest);
-        }).then(() => { if (!covering) q.classList.remove("held"); });
+        // Как на табло: секунду видно, какой вопрос выбран, потом стая.
+        const pick = key ? showPickedQuestion(document.getElementById("board"), g) : Promise.resolve();
+        pick.then(() => {
+          if (!noirSwarmMs()) { covering = false; drawPlay(latest); return; }
+          noirBatSwarm(key ? 1 : -1, () => {
+            covering = false;
+            q.classList.add("held");
+            drawPlay(latest);
+          }).then(() => { if (!covering) q.classList.remove("held"); });
+        });
         return;
       }
       drawPlay(g);
