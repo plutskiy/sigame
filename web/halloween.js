@@ -179,6 +179,8 @@
     const { W, F, C, Wc, box, fly, flock, bobFar, bobNear, up, down } = swarm;
     flock.style.transform = dir < 0 ? "scaleX(-1)" : "";
     document.body.append(box);
+    // Шелест стаи — там, где подключены звуки (табло), в такт пролёту.
+    if (window.noirSound) noirSound.play("swarm", { arg: { dir, ms: SWARM_MS } });
 
     // Экран закрыт целиком, пока сдвиг стаи между W-C-F и -F. Стая влетает
     // быстро, в этом промежутке притормаживает (держит экран закрытым

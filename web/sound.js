@@ -193,6 +193,76 @@
       // Финальный «блеск»: высокий аккорд-колокол.
       [96, 100, 103, 108].forEach((n) => bell(note(n), t + 2.1, 1.3, 0.05 * v, bus, 0));
     },
+    // Стая летучих мышей: шелест множества крыльев (шум, «порхающий» с
+    // разной частотой), свист воздуха и редкий писк. Звук пролетает по
+    // стерео в сторону стаи (dir: 1 — слева направо) и громче всего в
+    // середине, когда стая закрывает экран.
+    swarm(t, v, { dir = 1, ms = 2400 } = {}) {
+      const D = ms / 1000;
+      const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain();
+      if (pan.pan) {
+        pan.pan.setValueAtTime(-0.9 * dir, t);
+        pan.pan.linearRampToValueAtTime(0.9 * dir, t + D);
+      }
+      // Звучит дважды на каждом вопросе — поэтому тише звуков казино.
+      const env = ctx.createGain(), peak = 0.5 * v;
+      env.gain.setValueAtTime(0, t);
+      env.gain.linearRampToValueAtTime(peak * 0.45, t + D * 0.2);
+      env.gain.linearRampToValueAtTime(peak, t + D * 0.45);
+      env.gain.setValueAtTime(peak, t + D * 0.62);
+      env.gain.linearRampToValueAtTime(peak * 0.35, t + D * 0.85);
+      env.gain.linearRampToValueAtTime(0, t + D);
+      env.connect(pan).connect(wet(0.25));
+
+      const src = (start) => {
+        const s = ctx.createBufferSource();
+        s.buffer = noiseBuf || makeNoise();
+        s.loop = true;
+        s.playbackRate.value = 0.8 + Math.random() * 0.4;
+        s.start(t, start); s.stop(t + D + 0.05);
+        return s;
+      };
+      // Крылья: несколько слоёв шума, каждый «хлопает» со своей частотой.
+      [[13, 700, 0.5], [17, 1100, 0.42], [21, 1500, 0.36], [26, 2100, 0.3], [31, 2900, 0.22]].forEach(([rate, freq, vol], i) => {
+        const f = ctx.createBiquadFilter(), g = ctx.createGain(), lfo = ctx.createOscillator(), depth = ctx.createGain();
+        f.type = "bandpass"; f.frequency.value = freq; f.Q.value = 1.1;
+        g.gain.value = vol * 0.5;
+        lfo.type = "triangle";
+        lfo.frequency.setValueAtTime(rate * 0.85, t);
+        lfo.frequency.linearRampToValueAtTime(rate * 1.15, t + D);
+        depth.gain.value = vol * 0.5;
+        lfo.connect(depth).connect(g.gain); // громкость качается 0..vol — взмахи
+        lfo.start(t + i * 0.013); lfo.stop(t + D + 0.05);
+        src(i * 0.07).connect(f).connect(g).connect(env);
+      });
+      // Свист воздуха: низкий шум, фильтр открывается к середине пролёта.
+      const air = ctx.createBiquadFilter(), ag = ctx.createGain();
+      air.type = "lowpass"; air.Q.value = 0.7;
+      air.frequency.setValueAtTime(250, t);
+      air.frequency.exponentialRampToValueAtTime(1800, t + D * 0.5);
+      air.frequency.exponentialRampToValueAtTime(300, t + D);
+      ag.gain.value = 0.9;
+      src(0.2).connect(air).connect(ag).connect(env);
+      // Писк: короткие ультразвуковые «чирики» вверх-вниз, кое-где двойные.
+      for (let i = 0; i < 12; i++) {
+        const at = t + D * (0.15 + Math.random() * 0.65);
+        const f0 = 5200 + Math.random() * 2400;
+        const chirp = (x) => {
+          const o = ctx.createOscillator(), g = ctx.createGain();
+          o.type = "sine";
+          o.frequency.setValueAtTime(f0, x);
+          o.frequency.exponentialRampToValueAtTime(f0 * 1.35, x + 0.025);
+          o.frequency.exponentialRampToValueAtTime(f0 * 0.8, x + 0.06);
+          g.gain.setValueAtTime(0.0001, x);
+          g.gain.exponentialRampToValueAtTime(0.05, x + 0.008);
+          g.gain.exponentialRampToValueAtTime(0.0001, x + 0.065);
+          o.connect(g).connect(env);
+          o.start(x); o.stop(x + 0.08);
+        };
+        chirp(at);
+        if (Math.random() < 0.4) chirp(at + 0.09);
+      }
+    },
     // Проигрыш: «грустный тромбон» — четыре ноты вниз, последняя с вибрато.
     lose(t, v) {
       const f = ctx.createBiquadFilter();
