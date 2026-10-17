@@ -18,6 +18,11 @@
       tags: ["тыквы", "шитьё", "зелья"] },
   ];
   const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Отпечаток поцелуя: верхняя и нижняя губа с бликом.
+  const KISS_SVG = `<svg viewBox="0 0 100 64"><path d="M4 30 C18 6 38 6 50 20 C62 6 82 6 96 30 C78 36 22 36 4 30z" fill="#e0245e"/>
+    <path d="M4 30 C22 64 78 64 96 30 C76 40 24 40 4 30z" fill="#c8102e"/>
+    <path d="M20 46 C34 54 60 54 78 46" fill="none" stroke="#ff8fb1" stroke-width="3" stroke-linecap="round" opacity=".7"/>
+    <path d="M24 22 C32 16 42 16 46 22" fill="none" stroke="#ff8fb1" stroke-width="3" stroke-linecap="round" opacity=".6"/></svg>`;
   const FLY_MS = 450;
 
   function cardHtml(card, i) {
@@ -181,42 +186,90 @@
       card.addEventListener("pointercancel", end);
     }
 
-    // Мэтч: карточка светится, штамп «Беру», сердечки фонтаном.
+    // Мэтч — 5 секунд романтики: экран розовеет и бьётся, как сердце, на весь
+    // экран «Это мэтч!», из карточки вылетает залп сердечек, потом сердечки
+    // всплывают снизу и сыплются сверху, по экрану ставятся поцелуи (с «чмок»).
+    // Анимируются только transform/opacity.
     match(card) {
       const el = this.slot.querySelector(".pull-card:not(.pull-cover):last-child");
       if (el) el.classList.add("matched");
       this.sound("match");
       if (reduced() || !el) return;
+      const big = this.role === "display";
+      const W = innerWidth, H = innerHeight, M = Math.min(W, H);
       const r = el.getBoundingClientRect();
+      const rnd = (a, b) => a + Math.random() * (b - a);
+      const COLORS = ["#ff4f7b", "#ff8fb1", "#c8302a", "#ffd0dc", "#e0245e"];
+
       const fx = document.createElement("div");
       fx.className = "pull-hearts";
       fx.setAttribute("aria-hidden", "true");
-      const n = this.role === "display" ? 36 : 18;
-      const rnd = (a, b) => a + Math.random() * (b - a);
-      for (let i = 0; i < n; i++) {
+      fx.innerHTML = `<div class="match-pink"></div><div class="match-bigheart">♥</div>
+        <div class="match-title">Это мэтч!</div>`;
+      const heart = (size, color) => {
         const h = document.createElement("i");
         h.textContent = "♥";
-        const size = rnd(18, this.role === "display" ? 56 : 34);
         h.style.fontSize = size + "px";
-        h.style.color = ["#ff4f7b", "#c8302a", "#ff7518", "#f3e6cf"][i % 4];
+        h.style.color = color;
         fx.append(h);
-        const x0 = r.left + r.width / 2, y0 = r.top + r.height * 0.55;
-        const vx = rnd(-0.7, 0.7) * r.width * 1.6, vy = -rnd(0.6, 1.2) * innerHeight * 0.7;
+        return h;
+      };
+
+      // 1. Залп из карточки.
+      const x0 = r.left + r.width / 2, y0 = r.top + r.height * 0.55;
+      for (let i = 0; i < (big ? 50 : 24); i++) {
+        const h = heart(rnd(18, big ? 64 : 38), COLORS[i % COLORS.length]);
+        const vx = rnd(-0.8, 0.8) * W * 0.6, vy = -rnd(0.3, 0.9) * H;
         h.animate([
           { transform: `translate(${x0}px, ${y0}px) scale(.2)`, opacity: 1 },
           { transform: `translate(${x0 + vx * 0.6}px, ${y0 + vy * 0.8}px) scale(1) rotate(${rnd(-30, 30)}deg)`, opacity: 1, offset: 0.55 },
           { transform: `translate(${x0 + vx}px, ${y0 + vy}px) scale(.8) rotate(${rnd(-60, 60)}deg)`, opacity: 0 },
-        ], { duration: rnd(1300, 2200), delay: rnd(0, 300), easing: "cubic-bezier(.2,.7,.3,1)", fill: "both" });
+        ], { duration: rnd(1500, 2400), delay: rnd(0, 300), easing: "cubic-bezier(.2,.7,.3,1)", fill: "both" });
+      }
+      // 2. Четыре секунды сердечки всплывают снизу (покачиваясь) и падают сверху.
+      for (let i = 0; i < (big ? 70 : 32); i++) {
+        const up = i % 3 !== 0;
+        const size = rnd(16, big ? 54 : 32), x = rnd(0, W), sway = rnd(20, 70) * (Math.random() < 0.5 ? -1 : 1);
+        const h = heart(size, COLORS[(i * 7) % COLORS.length]);
+        const from = up ? H + size : -size, to = up ? rnd(-0.1, 0.4) * H : H + size;
+        const frames = [];
+        for (let k = 0; k <= 6; k++) {
+          const t = k / 6;
+          frames.push({
+            transform: `translate(${(x + Math.sin(t * Math.PI * 2) * sway).toFixed(0)}px, ${(from + (to - from) * t).toFixed(0)}px) rotate(${(Math.sin(t * 6) * 18).toFixed(0)}deg) scale(${up ? 0.6 + t * 0.6 : 1})`,
+            opacity: up ? (t < 0.75 ? 1 : 1 - (t - 0.75) * 4) : 1,
+          });
+        }
+        h.animate(frames, { duration: rnd(2000, 3200), delay: rnd(250, 2300), easing: "linear", fill: "both" });
+      }
+      // 3. Поцелуи: отпечатки губ ставятся по экрану в разное время.
+      const kisses = big ? 14 : 7;
+      for (let i = 0; i < kisses; i++) {
+        const k = document.createElement("i");
+        k.className = "match-kiss";
+        const size = rnd(0.1, 0.18) * M * (big ? 1 : 1.5);
+        k.style.width = size + "px";
+        k.innerHTML = KISS_SVG;
+        fx.append(k);
+        const x = rnd(0.04, 0.96) * W - size / 2, y = rnd(0.06, 0.9) * H - size / 3, rot = rnd(-35, 35);
+        const delay = 400 + (i / kisses) * 3200 + rnd(-150, 150);
+        k.animate([
+          { transform: `translate(${x}px, ${y}px) rotate(${rot}deg) scale(2.2)`, opacity: 0 },
+          { transform: `translate(${x}px, ${y}px) rotate(${rot}deg) scale(.9)`, opacity: 1, offset: 0.12 },
+          { transform: `translate(${x}px, ${y}px) rotate(${rot}deg) scale(1)`, opacity: 1, offset: 0.7 },
+          { transform: `translate(${x}px, ${y}px) rotate(${rot}deg) scale(1.05)`, opacity: 0 },
+        ], { duration: 1600, delay, easing: "ease-out", fill: "both" });
+        if (i % 2 === 0) this.sound("kiss", delay + 120);
       }
       document.body.append(fx);
-      setTimeout(() => fx.remove(), 2700);
+      setTimeout(() => fx.remove(), 5400);
     }
 
     // Звук — на табло и, тише, у самого игрока (как в казино).
-    sound(name) {
+    sound(name, delayMs = 0) {
       const g = this.g, mine = this.role === "player" && g && g.pull && g.yourPlayerId === g.pull.playerId;
       if (!window.noirSound || (this.role !== "display" && !mine)) return;
-      noirSound.play(name, { volume: this.role === "display" ? 1 : 0.55 });
+      noirSound.play(name, { volume: this.role === "display" ? 1 : 0.55, delayMs });
       if (mine && navigator.vibrate) navigator.vibrate(name === "match" ? [60, 40, 120] : 20);
     }
   }

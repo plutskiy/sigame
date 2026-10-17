@@ -162,13 +162,23 @@
       s.connect(f).connect(g).connect(pan).connect(out);
       s.start(t); s.stop(t + 0.32);
     },
-    // Мэтч: два тёплых «дзынь» вверх, мягкий аккорд и искорки.
+    // Мэтч: два тёплых «дзынь» вверх, затем ~4 с нежной мелодии колокольчиков
+    // поверх мягких аккордов (E — A — B — E) и искорки.
     match(t, v) {
-      const bus = wet(0.35);
+      const bus = wet(0.4);
       bell(note(76), t, 0.5, 0.12 * v, bus, -0.2);
       bell(note(83), t + 0.13, 0.9, 0.12 * v, bus, 0.2);
-      [64, 71, 76, 80].forEach((n) => tone("triangle", note(n), t + 0.13, 1.1, 0.045 * v, bus));
-      for (let i = 0; i < 12; i++) bell(3000 + Math.random() * 2500, t + 0.25 + Math.random() * 0.9, 0.12, 0.035 * v, bus, Math.random() * 2 - 1);
+      [[64, 68, 71], [69, 73, 76], [71, 75, 78], [64, 68, 71, 76]].forEach((chord, i) =>
+        chord.forEach((n) => tone("triangle", note(n), t + 0.3 + i * 1, i === 3 ? 1.6 : 1.05, 0.04 * v, bus)));
+      [83, 80, 76, 81, 85, 88, 87, 83, 78, 76, 80, 83, 88].forEach((n, i) =>
+        bell(note(n), t + 0.35 + i * 0.3, 0.5, 0.075 * v, bus, Math.sin(i) * 0.4));
+      for (let i = 0; i < 24; i++) bell(3000 + Math.random() * 2500, t + 0.3 + Math.random() * 4, 0.12, 0.03 * v, bus, Math.random() * 2 - 1);
+    },
+    // Поцелуй: короткий «чмок» — щелчок с быстрым спадом высоты.
+    kiss(t, v) {
+      tone("sine", [1400, 380], t, 0.07, 0.22 * v);
+      noise(t, 0.025, 0.18 * v, "bandpass", 2200);
+      tone("sine", [900, 1500], t + 0.07, 0.05, 0.08 * v);
     },
     // Предложение сыграть: зловещий «терменвокс» и колокольчик.
     offer(t, v) {
