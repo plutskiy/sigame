@@ -44,6 +44,19 @@
   .secret-picker { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
   .secret-picker button { font-size: 16px; padding: 8px 18px; }
 
+  /* Свои реакции ведущего. */
+  .reactions-wrap { margin-top: 28px; max-width: 980px; }
+  .reactions-admin { color: var(--paper-ink); text-align: left; }
+  .reactions-admin summary { cursor: pointer; font-size: 18px; }
+  .reactions-admin summary .kicker { color: var(--paper-ink); margin-right: 8px; }
+  .reactions-admin .caption { margin: 10px 0; color: var(--paper-ink); }
+  .reactions-err:empty { display: none; }
+  .reactions-err { margin-top: 10px; color: var(--red-deep); font-weight: 700; }
+  .reaction-grid { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+  .reaction-grid figure { position: relative; margin: 0; width: 84px; height: 84px; background: var(--night-900); box-shadow: 0 0 0 2px var(--paper-ink), var(--shadow-hard-sm); }
+  .reaction-grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .reaction-grid button { position: absolute; top: -8px; right: -8px; width: 28px; height: 28px; padding: 0; font-size: 16px; line-height: 1; }
+
   @media (max-width: 600px) {
     body { padding-bottom: 130px; }
     .setup { align-items: stretch; }
@@ -72,6 +85,18 @@
   <div id="board"></div>
   <div id="question"></div>
   <div class="players" id="players"></div>
+
+  <div class="panel-wrap reactions-wrap"><div class="panel reactions-admin">
+    <details id="reactionsBox">
+      <summary><span class="kicker">Свои реакции</span> GIF и картинки для игроков</summary>
+      <p class="caption">Игроки увидят их рядом с эмодзи и смогут показать вместо аватарки.
+        GIF, PNG, JPEG или WebP, до 8 МБ. Сохраняются на сервере и после перезапуска.</p>
+      <button type="button" onclick="document.getElementById('reactionFiles').click()">Загрузить…</button>
+      <input id="reactionFiles" type="file" accept="image/gif,image/png,image/jpeg,image/webp" multiple hidden>
+      <div id="reactionsErr" class="reactions-err" role="alert"></div>
+      <div id="reactionGrid" class="reaction-grid"></div>
+    </details>
+  </div></div>
 
   <script src="halloween.js"></script>
   <script src="ws.js"></script>
@@ -222,6 +247,40 @@
     // ведущего по сессионной cookie.
     const saved = savedGame.get("host");
     if (saved && saved.code) { code = saved.code; connect(); }
+
+    // ---------- Свои реакции: загрузка, список, удаление ----------
+    const reactionGrid = document.getElementById("reactionGrid");
+    const reactionsErr = document.getElementById("reactionsErr");
+    function renderReactions() {
+      reactionGrid.innerHTML = REACTIONS.map(r => `<figure>${emoteContent("r:" + r.id)}
+        <button type="button" class="ghost" data-id="${r.id}" aria-label="Удалить реакцию" title="Удалить">✕</button></figure>`).join("");
+    }
+    renderReactions();
+    document.addEventListener("reactions", renderReactions);
+
+    document.getElementById("reactionFiles").addEventListener("change", async (ev) => {
+      const files = [...ev.target.files];
+      ev.target.value = "";
+      const errors = [];
+      for (const f of files) {
+        if (f.size > 8 << 20) { errors.push(`${f.name}: больше 8 МБ`); continue; }
+        const res = await fetch("/reactions", { method: "POST", body: f }).catch(() => null);
+        if (!res || !res.ok) {
+          const body = res ? await res.json().catch(() => ({})) : {};
+          errors.push(`${f.name}: ${body.error || "не удалось загрузить"}`);
+        }
+      }
+      reactionsErr.textContent = errors.join("; ");
+      loadReactions();
+    });
+
+    reactionGrid.addEventListener("click", async (ev) => {
+      const btn = ev.target.closest("button[data-id]");
+      if (!btn) return;
+      const res = await fetch("/reactions/" + btn.dataset.id, { method: "DELETE" }).catch(() => null);
+      reactionsErr.textContent = res && res.ok ? "" : "не удалось удалить реакцию";
+      loadReactions();
+    });
   </script>
 </body>
 </html>

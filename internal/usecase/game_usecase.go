@@ -63,6 +63,8 @@ type GameUseCase interface {
 	// Emote показывает эмоцию игрока вместо его аватарки на EmoteTTL. Слишком
 	// частые эмоции молча отбрасываются — тогда возвращается nil-игра (рассылать нечего).
 	Emote(gameID, playerID, emote string) (*domain.Game, error)
+	// IsHostSession сообщает, ведущий ли это браузер (ведёт хотя бы одну игру).
+	IsHostSession(sessionID string) bool
 	// Read вызывает fn с игрой под тем же мьютексом, под которым её меняют
 	// остальные методы: так снимки для рассылки не читают игру посреди изменения.
 	Read(gameID string, fn func(g *domain.Game)) error
@@ -77,15 +79,31 @@ type gameUseCase struct {
 	current string                  // ID последней созданной игры
 
 	now func() time.Time // часы (подменяются в тестах)
+	// customEmote — есть ли такая загруженная ведущим реакция (кроме эмодзи).
+	customEmote func(emote string) bool
 }
 
-func NewGameUseCase(packs repository.PackRepository) GameUseCase {
-	return &gameUseCase{
-		packs: packs,
-		games: make(map[string]*domain.Game),
-		codes: make(map[string]string),
-		now:   time.Now,
+// Option настраивает GameUseCase.
+type Option func(*gameUseCase)
+
+// WithCustomEmotes разрешает игрокам, кроме встроенных эмодзи, показывать
+// эмоции, для которых has возвращает true (реакции, загруженные ведущим).
+func WithCustomEmotes(has func(emote string) bool) Option {
+	return func(u *gameUseCase) { u.customEmote = has }
+}
+
+func NewGameUseCase(packs repository.PackRepository, opts ...Option) GameUseCase {
+	u := &gameUseCase{
+		packs:       packs,
+		games:       make(map[string]*domain.Game),
+		codes:       make(map[string]string),
+		now:         time.Now,
+		customEmote: func(string) bool { return false },
 	}
+	for _, o := range opts {
+		o(u)
+	}
+	return u
 }
 
 func (u *gameUseCase) CreateGame(packID, sessionID string) (*domain.Game, error) {
@@ -211,7 +229,7 @@ func (u *gameUseCase) Emote(gameID, playerID, emote string) (*domain.Game, error
 	if !ok || playerID == g.HostID {
 		return nil, fmt.Errorf("unknown player %s", playerID)
 	}
-	if !slices.Contains(domain.Emotes, emote) {
+	if !slices.Contains(domain.Emotes, emote) && !u.customEmote(emote) {
 		return nil, fmt.Errorf("unknown emote %q", emote)
 	}
 	now := u.now()
@@ -221,6 +239,20 @@ func (u *gameUseCase) Emote(gameID, playerID, emote string) (*domain.Game, error
 	p.Emote, p.EmoteAt = emote, now
 	p.EmoteSeq++
 	return g, nil
+}
+
+func (u *gameUseCase) IsHostSession(sessionID string) bool {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if sessionID == "" {
+		return false
+	}
+	for _, g := range u.games {
+		if g.Players[g.HostID].SessionID == sessionID {
+			return true
+		}
+	}
+	return false
 }
 
 func (u *gameUseCase) Read(gameID string, fn func(g *domain.Game)) error {

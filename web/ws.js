@@ -16,6 +16,7 @@ function connectGame({ onState, onError, onOpen }) {
       const msg = JSON.parse(ev.data);
       if (msg.type === "state") onState(msg.game);
       else if (msg.type === "error") onError(msg.message);
+      else if (msg.type === "reactions") loadReactions();
     };
     socket.onclose = () => {
       if (stopped) return;
@@ -182,18 +183,40 @@ function playerColor(p) {
 // Тот же список, что domain.Emotes на сервере; EMOTE_MS — domain.EmoteTTL.
 const EMOTES = ["😂", "😱", "🔥", "👏", "🤔", "😭", "💀", "🎃", "👻", "❤️"];
 const EMOTE_MS = 4000;
+// Реакции, загруженные ведущим (GIF и картинки): [{id, url}]. Эмоция игрока
+// с такой реакцией — "r:<id>". Список перечитывается, когда сервер сообщает
+// об изменении; после загрузки страницам приходит событие "reactions".
+let REACTIONS = [];
+function loadReactions() {
+  return fetch("/reactions").then(r => r.json()).then(list => {
+    REACTIONS = Array.isArray(list) ? list : [];
+    document.dispatchEvent(new Event("reactions"));
+  }).catch(() => {});
+}
+loadReactions();
+const REACTION_RE = /^r:([0-9a-f]{16})$/;
+
+// Содержимое эмоции: эмодзи или картинка реакции ведущего.
+function emoteContent(emote) {
+  const m = REACTION_RE.exec(emote || "");
+  if (m) return `<img src="/reactions/${m[1]}" alt="" draggable="false">`;
+  return EMOTES.includes(emote) ? emote : "";
+}
+
 // Когда (по часам этого браузера) началась каждая эмоция: "id:seq" -> ms.
 // Нужно, чтобы перерисовка карточек не запускала её анимацию заново.
 const emoteStart = {};
 
 function emoteHtml(p) {
-  if (!p.emote || !EMOTES.includes(p.emote)) return "";
+  const content = emoteContent(p.emote);
+  if (!content) return "";
   const key = p.id + ":" + p.emoteSeq;
   if (!(key in emoteStart)) emoteStart[key] = Date.now() - (p.emoteAge || 0);
   const elapsed = Date.now() - emoteStart[key];
   if (elapsed >= EMOTE_MS) return "";
   // Отрицательная задержка продолжает анимацию с того же места.
-  return `<span class="emote" style="animation-delay:-${elapsed}ms" role="img" aria-label="эмоция ${p.emote}">${p.emote}</span>`;
+  const label = REACTION_RE.test(p.emote) ? "реакция" : "эмоция " + p.emote;
+  return `<span class="emote" style="animation-delay:-${elapsed}ms" role="img" aria-label="${label}">${content}</span>`;
 }
 
 // Аватарка игрока: загруженное фото или портрет монстра в цвете игрока,

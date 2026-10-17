@@ -48,3 +48,14 @@ func TestEmote_RejectsUnknownEmoteAndHost(t *testing.T) {
 		t.Fatal("host emote accepted")
 	}
 }
+
+func TestEmote_AcceptsCustomReactions(t *testing.T) {
+	u, g, p1, _ := newTestGame(t)
+	u.(*gameUseCase).customEmote = func(e string) bool { return e == "r:0123456789abcdef" }
+	if _, err := u.Emote(g.ID, p1.ID, "r:0123456789abcdef"); err != nil {
+		t.Fatalf("Emote(custom) error = %v", err)
+	}
+	if !u.IsHostSession("host-session") || u.IsHostSession("session-1") || u.IsHostSession("") {
+		t.Fatal("IsHostSession() mismatch")
+	}
+}

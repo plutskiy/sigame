@@ -11,13 +11,19 @@ import (
 	"sigame/internal/avatar"
 	"sigame/internal/delivery/session"
 	"sigame/internal/delivery/ws"
+	"sigame/internal/reaction"
 	"sigame/internal/repository"
 	"sigame/internal/usecase"
 )
 
 func main() {
 	packs := repository.NewFilePackRepository("internal/pack/example")
-	games := usecase.NewGameUseCase(packs)
+	// Реакции ведущего хранятся на диске, чтобы пережить перезапуск.
+	reactions, err := reaction.Open(reactionsDir)
+	if err != nil {
+		log.Fatalf("реакции: %v", err)
+	}
+	games := usecase.NewGameUseCase(packs, usecase.WithCustomEmotes(reactions.Has))
 	hub := ws.NewHub(games)
 	avatars := avatar.NewStore()
 
@@ -25,6 +31,8 @@ func main() {
 	mux.Handle("/ws", ws.NewHandler(hub, avatars))
 	mux.Handle("/avatar", ws.NewAvatarUploadHandler(hub, avatars))
 	mux.Handle("/avatars/", ws.NewAvatarFileHandler(avatars))
+	mux.Handle("/reactions", ws.NewReactionsHandler(hub, reactions))
+	mux.Handle("/reactions/", ws.NewReactionsHandler(hub, reactions))
 	mux.HandleFunc("/join-info", joinInfo)
 	mux.HandleFunc("/join-qr.png", joinQR)
 	mux.Handle("/media/", http.StripPrefix("/media/", http.FileServer(http.Dir("internal/pack/example"))))
@@ -39,6 +47,9 @@ func main() {
 }
 
 const port = ":8080"
+
+// reactionsDir — куда сохраняются реакции, загруженные ведущим.
+const reactionsDir = "data/reactions"
 
 // joinInfo отдаёт адреса страницы игрока в локальной сети — табло и
 // ведущий показывают их в лобби, чтобы телефоны зашли без кода игры.

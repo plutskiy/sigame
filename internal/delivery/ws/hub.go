@@ -109,6 +109,22 @@ func (h *Hub) Broadcast(g *domain.Game) {
 	}
 }
 
+// NotifyAll шлёт всем подключённым клиентам всех игр короткое сообщение
+// {"type": msgType} — например, что список реакций изменился.
+func (h *Hub) NotifyAll(msgType string) {
+	data, _ := json.Marshal(map[string]string{"type": msgType})
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, clients := range h.clients {
+		for c := range clients {
+			select {
+			case c.send <- data:
+			default:
+			}
+		}
+	}
+}
+
 func (h *Hub) sendError(c *Client, message string) {
 	data, _ := json.Marshal(errorMsg{Type: "error", Message: message})
 	select {
