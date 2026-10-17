@@ -545,6 +545,13 @@ button.ok { background: var(--green); color: var(--paper-ink); box-shadow: inset
   100% { transform: translate(calc(100vw + 160px), 0); }
 }
 
+/* Стая при появлении и уходе вопроса (noirBatSwarm): летит поверх всего, крыльями машет сама. */
+body > .bat-swarm { position: fixed; inset: 0; z-index: 60; pointer-events: none; overflow: hidden; }
+.bat-swarm i { position: absolute; top: 0; left: 0; will-change: transform; }
+.bat-swarm img { display: block; width: 100%; filter: drop-shadow(0 6px 10px rgba(0,0,0,.55)); animation: swarm-flap .16s ease-in-out infinite alternate; }
+.bat-swarm i:nth-child(odd) img { animation-duration: .21s; animation-delay: -.08s; }
+@keyframes swarm-flap { from { transform: scaleY(1); } to { transform: scaleY(.72) translateY(6%); } }
+
 .hw-zombie { left: 4px; bottom: -6px; width: 170px; animation: hw-rise 4s steps(8) infinite alternate; }
 @keyframes hw-rise { from { transform: translateY(14px) rotate(-2deg); } to { transform: translateY(0) rotate(2deg); } }
 

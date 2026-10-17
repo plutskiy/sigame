@@ -74,6 +74,7 @@
   <script>
     let ws;
     let shownKey = null;
+    let seen = false; // первая отрисовка после загрузки — без стаи мышей
 
     // code — игра, в которую ведущий возвращается (после перезагрузки или
     // обрыва связи); без него при подключении создаётся новая игра.
@@ -122,11 +123,16 @@
 
     function renderQuestion(g) {
       const el = document.getElementById("question");
-      if (!g.current) { shownKey = null; el.innerHTML = ""; return; }
+      if (!g.current) {
+        if (seen && shownKey) noirBatSwarm(-1);
+        seen = true; shownKey = null; el.innerHTML = ""; return;
+      }
 
       // Сцены перерисовываем только для нового вопроса, чтобы не сбрасывать анимацию чтения.
       const key = questionKey(g);
       if (key !== shownKey) {
+        if (seen) noirBatSwarm(1);
+        seen = true;
         shownKey = key;
         el.innerHTML = `<div class="question panel-dark">
           <div class="question-head"><span class="question-price plate">${g.current.price}</span><span class="caption">вопрос открыт</span></div>

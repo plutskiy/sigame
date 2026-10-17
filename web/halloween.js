@@ -65,6 +65,46 @@
     return `<div class="noir-poster">${img("noir-host", "host")}</div>`;
   };
 
+  // Стая летучих мышей пролетает через весь экран: dir = 1 — слева направо
+  // (вопрос появился), -1 — справа налево (вопрос ушёл). Клики не перехватывает.
+  window.noirBatSwarm = function (dir) {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    dir = dir < 0 ? -1 : 1;
+    const W = innerWidth, H = innerHeight, small = W < 600;
+    const box = document.createElement("div");
+    box.className = "bat-swarm";
+    box.setAttribute("aria-hidden", "true");
+    document.body.append(box);
+
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    const n = small ? 9 : 16;
+    // Стая летит «облаком» вокруг общей волнистой траектории.
+    const midY = H * rnd(.3, .55), amp = H * rnd(.08, .16);
+    let left = n;
+    for (let i = 0; i < n; i++) {
+      const size = small ? rnd(46, 96) : rnd(70, 190);
+      const dy = rnd(-.28, .28) * H, phase = rnd(0, Math.PI * 2);
+      const el = document.createElement("i");
+      el.style.width = size + "px";
+      el.innerHTML = img("", "bats");
+      box.append(el);
+
+      const frames = [];
+      for (let k = 0; k <= 6; k++) {
+        const t = k / 6;
+        let x = -size - 60 + t * (W + 2 * size + 120);
+        if (dir < 0) x = W - x - size;
+        const y = midY + dy + Math.sin(phase + t * Math.PI * 2.2) * amp - size / 2;
+        const tilt = Math.cos(phase + t * Math.PI * 2.2) * 14 * dir;
+        frames.push({ transform: `translate(${x.toFixed(0)}px, ${y.toFixed(0)}px) rotate(${tilt.toFixed(1)}deg) scaleX(${dir})` });
+      }
+      el.animate(frames, {
+        duration: rnd(1500, 2300), delay: rnd(0, 650) + (dir < 0 ? 0 : i * 18),
+        easing: "cubic-bezier(.35,.1,.55,.95)", fill: "both",
+      }).finished.then(() => { if (--left === 0) box.remove(); });
+    }
+  };
+
   const root = document.createElement("div");
   root.className = "hw-decor";
   root.setAttribute("aria-hidden", "true");
