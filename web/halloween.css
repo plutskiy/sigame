@@ -740,13 +740,13 @@ body > .jackpot-fx { position: fixed; inset: 0; z-index: 58; pointer-events: non
 }
 @keyframes fx-flash { 12% { opacity: 1; } 100% { opacity: 0; } }
 /* Лучи за автоматом: широкий «веер», вращается и гаснет. */
-/* Лучи обрезаются своей обёрткой по границам автомата — сам автомат не
-   обрезаем, иначе срезались бы штамп и свечение. */
-.fx-rays-clip { position: absolute; inset: 0; overflow: hidden; z-index: -1; pointer-events: none; }
+/* Слой лучей: на весь экран, над фоновым декором (z-index 0), но под
+   содержимым страницы (у него z-index 1, см. body > *). */
+body > .fx-rays-layer { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
 .fx-rays {
   position: absolute; width: 130vmax; height: 130vmax; margin: -65vmax 0 0 -65vmax;
   background: center / 100% 100% no-repeat; /* текстура — из casino.js */
-  animation: fx-rays 4.2s linear both; z-index: -1; pointer-events: none; will-change: transform, opacity;
+  animation: fx-rays 4.2s linear both; pointer-events: none; will-change: transform, opacity;
 }
 @keyframes fx-rays {
   0% { opacity: 0; transform: rotate(0) scale(.6); }

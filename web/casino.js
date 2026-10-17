@@ -210,18 +210,19 @@
       fx.className = "jackpot-fx";
       fx.setAttribute("aria-hidden", "true");
       fx.innerHTML = `<div class="fx-flash"></div>`;
-      // Лучи — внутри автомата, за корпусом (поверх они засветили бы барабаны).
-      const root = this.root.getBoundingClientRect();
+      // Лучи — на весь экран, но позади интерфейса (поверх они засветили бы
+      // барабаны): отдельный слой между фоновым декором и содержимым страницы.
+      const layer = document.createElement("div");
+      layer.className = "fx-rays-layer";
+      layer.setAttribute("aria-hidden", "true");
       const rays = document.createElement("div");
       rays.className = "fx-rays";
       rays.style.backgroundImage = `url(${raysTexture()})`;
-      rays.style.left = cx - root.left + "px";
-      rays.style.top = cy - root.top + "px";
-      const clip = document.createElement("div");
-      clip.className = "fx-rays-clip";
-      clip.append(rays);
-      this.root.prepend(clip);
-      setTimeout(() => clip.remove(), 4300);
+      rays.style.left = cx + "px";
+      rays.style.top = cy + "px";
+      layer.append(rays);
+      document.body.append(layer);
+      setTimeout(() => layer.remove(), 4300);
       const rnd = (a, b) => a + Math.random() * (b - a);
       const n = big ? 64 : 34;
       for (let i = 0; i < n; i++) {
