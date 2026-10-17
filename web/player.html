@@ -112,7 +112,8 @@
       const key = questionKey(g);
       if (key !== qKey) {
         qKey = key;
-        readyAt = key ? Date.now() + BUZZ_DELAY_MS : 0;
+        // На табло вопрос сначала закрывает стая мышей — отсчёт идёт после неё.
+        readyAt = key ? Date.now() + noirSwarmMs() + BUZZ_DELAY_MS : 0;
       }
       updateBuzz();
     }

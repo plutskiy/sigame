@@ -65,44 +65,73 @@
     return `<div class="noir-poster">${img("noir-host", "host")}</div>`;
   };
 
-  // Стая летучих мышей пролетает через весь экран: dir = 1 — слева направо
-  // (вопрос появился), -1 — справа налево (вопрос ушёл). Клики не перехватывает.
-  window.noirBatSwarm = function (dir) {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  // Стая летучих мышей проносится через экран сплошной стеной: dir = 1 — слева
+  // направо (вопрос появился), -1 — справа налево (вопрос ушёл). В середине
+  // пролёта экран закрыт целиком — тогда вызывается onCovered, чтобы подменить
+  // содержимое незаметно. Промис выполняется, когда стая улетела.
+  const SWARM_MS = 2400;
+  const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Сколько длится пролёт (0 — анимации отключены в системе).
+  window.noirSwarmMs = () => (reducedMotion() ? 0 : SWARM_MS);
+
+  window.noirBatSwarm = function (dir, onCovered) {
+    if (reducedMotion()) { if (onCovered) onCovered(); return Promise.resolve(); }
     dir = dir < 0 ? -1 : 1;
-    const W = innerWidth, H = innerHeight, small = W < 600;
+    const W = innerWidth, H = innerHeight, M = Math.max(W, H);
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    // Стая: редкий «хвост» F по краям и плотное ядро C (шире экрана) посередине.
+    const F = 0.45 * W, C = 1.5 * W, Wc = 2 * F + C;
+
     const box = document.createElement("div");
     box.className = "bat-swarm";
     box.setAttribute("aria-hidden", "true");
+    const fly = document.createElement("div");
+    fly.className = "swarm-fly";
+    fly.style.width = Wc + "px";
+    const flock = document.createElement("div");
+    flock.className = "swarm-flock";
+    if (dir < 0) flock.style.transform = "scaleX(-1)";
+    // Под ядром — тёмная мгла, чтобы между мышами экран не просвечивал.
+    const pct = (x) => (x / Wc * 100).toFixed(2) + "%";
+    flock.style.background = `linear-gradient(90deg, transparent ${pct(F - 0.2 * W)}, var(--night-900) ${pct(F)}, var(--night-900) ${pct(F + C)}, transparent ${pct(F + C + 0.2 * W)})`;
+
+    const bat = (x, y, size) => {
+      const el = document.createElement("i");
+      el.style.cssText = `left:${(x - size / 2).toFixed(0)}px;top:${(y - size / 4).toFixed(0)}px;width:${size.toFixed(0)}px;` +
+        `animation-duration:${rnd(.5, .9).toFixed(2)}s;animation-delay:-${rnd(0, .9).toFixed(2)}s;--tilt:${rnd(-14, 14).toFixed(0)}deg`;
+      el.innerHTML = img("", "bats");
+      flock.append(el);
+    };
+    const sizeOf = () => rnd(0.09, 0.2) * M;
+    const avg = 0.145 * M, per = avg * avg * 0.5 * 0.55; // площадь, которую закрывает одна мышь
+    // Ядро: сетка с разбросом, чтобы не было дыр.
+    const cols = Math.max(5, Math.round(C / (avg * 0.55))), rows = Math.max(4, Math.round(H / (avg * 0.32)));
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        bat(F + (c + rnd(.1, .9)) * C / cols, (r + rnd(.1, .9)) * H / rows, sizeOf());
+      }
+    }
+    // Хвосты: чем дальше от ядра, тем реже.
+    const tail = Math.round(F * H / per * 0.45);
+    for (let i = 0; i < tail; i++) {
+      const d = Math.pow(Math.random(), 1.8) * F; // расстояние от ядра
+      const x = Math.random() < 0.5 ? F - d : F + C + d;
+      bat(x, rnd(0, H), sizeOf() * (1 - d / F * 0.4));
+    }
+    fly.append(flock);
+    box.append(fly);
     document.body.append(box);
 
-    const rnd = (a, b) => a + Math.random() * (b - a);
-    const n = small ? 9 : 16;
-    // Стая летит «облаком» вокруг общей волнистой траектории.
-    const midY = H * rnd(.3, .55), amp = H * rnd(.08, .16);
-    let left = n;
-    for (let i = 0; i < n; i++) {
-      const size = small ? rnd(46, 96) : rnd(70, 190);
-      const dy = rnd(-.28, .28) * H, phase = rnd(0, Math.PI * 2);
-      const el = document.createElement("i");
-      el.style.width = size + "px";
-      el.innerHTML = img("", "bats");
-      box.append(el);
-
-      const frames = [];
-      for (let k = 0; k <= 6; k++) {
-        const t = k / 6;
-        let x = -size - 60 + t * (W + 2 * size + 120);
-        if (dir < 0) x = W - x - size;
-        const y = midY + dy + Math.sin(phase + t * Math.PI * 2.2) * amp - size / 2;
-        const tilt = Math.cos(phase + t * Math.PI * 2.2) * 14 * dir;
-        frames.push({ transform: `translate(${x.toFixed(0)}px, ${y.toFixed(0)}px) rotate(${tilt.toFixed(1)}deg) scaleX(${dir})` });
-      }
-      el.animate(frames, {
-        duration: rnd(1500, 2300), delay: rnd(0, 650) + (dir < 0 ? 0 : i * 18),
-        easing: "cubic-bezier(.35,.1,.55,.95)", fill: "both",
-      }).finished.then(() => { if (--left === 0) box.remove(); });
-    }
+    // Экран закрыт целиком, пока сдвиг стаи между W-C-F и -F. Стая влетает
+    // быстро, в этом промежутке притормаживает (держит экран закрытым
+    // четверть пролёта) и улетает; содержимое подменяется ровно посередине.
+    const xs = [-Wc, W - C - F + 2, -F - 2, W];
+    if (dir < 0) xs.reverse();
+    const anim = fly.animate(
+      xs.map((x, i) => ({ transform: `translateX(${x}px)`, offset: [0, .37, .63, 1][i] })),
+      { duration: SWARM_MS, easing: "linear", fill: "both" });
+    if (onCovered) setTimeout(onCovered, SWARM_MS / 2);
+    return anim.finished.then(() => box.remove());
   };
 
   const root = document.createElement("div");

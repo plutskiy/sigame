@@ -116,23 +116,44 @@
       savedGame.set("host", { code });
       document.body.classList.add("created");
       document.body.classList.toggle("started", g.state !== "lobby");
-      document.getElementById("board").innerHTML = g.round && !g.current ? boardHtml(g, true) : "";
       document.getElementById("players").innerHTML = playersHtml(g);
+      renderPlay(g);
+    }
+
+    // Вопрос появился или ушёл — экран закрывает стая мышей, под ней меняем
+    // табло на вопрос (и обратно), чтение начинается, когда стая улетела.
+    let latest = null, covering = false;
+    function renderPlay(g) {
+      latest = g;
+      if (covering) return;
+      const key = g.current ? questionKey(g) : null;
+      const changed = key ? key !== shownKey : !!shownKey;
+      if (seen && changed && noirSwarmMs()) {
+        covering = true;
+        const q = document.getElementById("question");
+        noirBatSwarm(key ? 1 : -1, () => {
+          covering = false;
+          q.classList.add("held");
+          drawPlay(latest);
+        }).then(() => { if (!covering) q.classList.remove("held"); });
+        return;
+      }
+      drawPlay(g);
+    }
+
+    function drawPlay(g) {
+      seen = true;
+      document.getElementById("board").innerHTML = g.round && !g.current ? boardHtml(g, true) : "";
       renderQuestion(g);
     }
 
     function renderQuestion(g) {
       const el = document.getElementById("question");
-      if (!g.current) {
-        if (seen && shownKey) noirBatSwarm(-1);
-        seen = true; shownKey = null; el.innerHTML = ""; return;
-      }
+      if (!g.current) { shownKey = null; el.innerHTML = ""; return; }
 
       // Сцены перерисовываем только для нового вопроса, чтобы не сбрасывать анимацию чтения.
       const key = questionKey(g);
       if (key !== shownKey) {
-        if (seen) noirBatSwarm(1);
-        seen = true;
         shownKey = key;
         el.innerHTML = `<div class="question panel-dark">
           <div class="question-head"><span class="question-price plate">${g.current.price}</span><span class="caption">вопрос открыт</span></div>

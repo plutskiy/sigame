@@ -53,9 +53,7 @@
     let shownKey = null;     // какой вопрос (или табло) сейчас нарисован
     let splashFor = null;    // для кого показана плашка «Отвечает…»
     let retryTimer = null;
-    // Стая мышей пролетает, когда вопрос появляется и уходит — но не при
-    // первой отрисовке после загрузки страницы.
-    let seen = false;
+    let seen = false;        // первая отрисовка после загрузки — без стаи мышей
 
     // Кода игры нет: табло подключается к текущей игре, как только ведущий
     // её создаст, и само ждёт, если её ещё нет.
@@ -114,14 +112,36 @@
       if (lobby) lobby.innerHTML = joinBlock;
     }).catch(() => {});
 
+    // Вопрос появился или ушёл — сначала экран закрывает стая мышей, под ней
+    // подменяем содержимое, а чтение вопроса начинается, когда стая улетела.
+    // Состояния, пришедшие во время пролёта, рисуем, когда экран закрыт.
+    let latest = null, covering = false;
     function renderStage(g) {
+      latest = g;
+      if (covering) return;
+      const el = document.getElementById("stage");
+      const key = g.current ? "q" + questionKey(g) : null;
+      const changed = key ? key !== shownKey : !!shownKey;
+      if (seen && changed && noirSwarmMs()) {
+        covering = true;
+        noirBatSwarm(key ? 1 : -1, () => {
+          covering = false;
+          el.classList.add("held");
+          drawStage(latest);
+        }).then(() => { if (!covering) el.classList.remove("held"); });
+        return;
+      }
+      drawStage(g);
+    }
+
+    function drawStage(g) {
+      seen = true;
       const el = document.getElementById("stage");
       if (g.current) {
         // Перерисовываем вопрос только когда открыт новый — иначе анимация
         // чтения начиналась бы заново при каждом нажатии кнопки игроком.
         const key = "q" + questionKey(g);
         if (key !== shownKey) {
-          if (seen) noirBatSwarm(1);
           shownKey = key;
           el.innerHTML = `<div class="question">
             <div class="question-price"><span class="plate">${g.current.price}</span></div>
@@ -129,11 +149,8 @@
           </div>`;
         }
         el.classList.toggle("paused", g.state === "answering");
-        seen = true;
         return;
       }
-      if (seen && shownKey) noirBatSwarm(-1);
-      seen = true;
       shownKey = null;
       el.classList.remove("paused");
       el.innerHTML = g.round ? boardHtml(g, false) : lobbyHtml(g);
