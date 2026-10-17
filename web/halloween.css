@@ -648,7 +648,7 @@ body > .bat-swarm { position: fixed; inset: 0; z-index: 60; pointer-events: none
 
 /* ---------- Казино: игровой автомат вопроса-казино (casino.js) ---------- */
 .casino {
-  position: relative; isolation: isolate; overflow: hidden;
+  position: relative; isolation: isolate;
   display: flex; flex-direction: column; align-items: center; gap: 12px;
   width: 100%; text-align: center; color: var(--cream);
   --reel: clamp(84px, min(13vw, 21vh), 220px);
@@ -740,6 +740,9 @@ body > .jackpot-fx { position: fixed; inset: 0; z-index: 58; pointer-events: non
 }
 @keyframes fx-flash { 12% { opacity: 1; } 100% { opacity: 0; } }
 /* Лучи за автоматом: широкий «веер», вращается и гаснет. */
+/* Лучи обрезаются своей обёрткой по границам автомата — сам автомат не
+   обрезаем, иначе срезались бы штамп и свечение. */
+.fx-rays-clip { position: absolute; inset: 0; overflow: hidden; z-index: -1; pointer-events: none; }
 .fx-rays {
   position: absolute; width: 130vmax; height: 130vmax; margin: -65vmax 0 0 -65vmax;
   background: center / 100% 100% no-repeat; /* текстура — из casino.js */
@@ -765,6 +768,20 @@ body > .jackpot-fx { position: fixed; inset: 0; z-index: 58; pointer-events: non
 .casino-actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
 .casino-actions button { font-size: 22px; padding: 14px 28px; }
 .casino-wait { color: var(--paper-300); font-family: var(--font-label); text-transform: uppercase; letter-spacing: .08em; }
+/* На табло автомат подгоняется под высоту области над рядом игроков
+   (#stage — контейнер размеров): барабаны, имя и строка результата берут
+   долю высоты, чтобы со штампом джекпота всё помещалось на любом экране.
+   Неизменная часть (баннер, подписи, лампы, отступы) — около 170px и 18cqh. */
+@container stage (min-height: 1px) {
+  .casino-display {
+    --reel: clamp(56px, min(13vw, calc(38cqh - 88px)), 220px);
+    gap: min(12px, 1.6cqh);
+  }
+  .casino-display .casino-name { font-size: clamp(24px, min(4.4vw, 7cqh), 72px); }
+  .casino-display .casino-result { font-size: clamp(14px, min(2vw, 3.2cqh), 30px); }
+  .casino-display .banner-title { font-size: clamp(20px, 5cqh, 30px); }
+}
+
 /* На телефоне барабаны по ширине экрана. */
 .casino-player { --reel: min(25vw, 120px); gap: 10px; }
 .casino-player .banner-title { font-size: 24px; }

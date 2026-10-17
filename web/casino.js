@@ -217,8 +217,11 @@
       rays.style.backgroundImage = `url(${raysTexture()})`;
       rays.style.left = cx - root.left + "px";
       rays.style.top = cy - root.top + "px";
-      this.root.prepend(rays);
-      setTimeout(() => rays.remove(), 4300);
+      const clip = document.createElement("div");
+      clip.className = "fx-rays-clip";
+      clip.append(rays);
+      this.root.prepend(clip);
+      setTimeout(() => clip.remove(), 4300);
       const rnd = (a, b) => a + Math.random() * (b - a);
       const n = big ? 64 : 34;
       for (let i = 0; i < n; i++) {
