@@ -647,6 +647,8 @@ body > .bat-swarm { position: fixed; inset: 0; z-index: 60; pointer-events: none
 .hw-vampire { right: 4px; bottom: -6px; width: 196px; }
 
 /* ---------- Выбран вопрос (showPickedQuestion): клетка загорается на секунду ---------- */
+/* Табло, по которому уже кликнули, не реагирует до ответа сервера. */
+.board.busy, .board.picking { pointer-events: none; }
 .board.picking .board-cell:not(.picked),
 .board.picking .board-theme:not(.picked) { opacity: .35; transition: opacity .25s; }
 .board-cell.picked {

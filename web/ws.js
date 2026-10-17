@@ -116,7 +116,7 @@ function boardHtml(g, clickable) {
     for (let qi = 0; qi < cols; qi++) {
       const q = t.questions[qi];
       if (!q || q.asked) { html += `<div class="board-cell asked"></div>`; continue; }
-      const pick = clickable ? ` role="button" tabindex="0" aria-label="${escapeHtml(t.name)}, ${q.price}" onclick="ws.selectQuestion(${g.currentRound},${ti},${qi})"` : "";
+      const pick = clickable ? ` role="button" tabindex="0" aria-label="${escapeHtml(t.name)}, ${q.price}" onclick="pickFromBoard(this,${g.currentRound},${ti},${qi})"` : "";
       const badge = q.type === "stake" ? `<span class="board-badge" title="Вопрос со ставкой">★</span>`
         : q.type === "secret" ? `<span class="board-badge" title="Вопрос с секретом">?</span>`
         : q.type === "casino" ? `<span class="board-badge" title="Вопрос-казино">777</span>` : "";
@@ -124,6 +124,16 @@ function boardHtml(g, clickable) {
     }
   });
   return html + "</div></div></div>";
+}
+
+// Клик ведущего по клетке табло. После клика табло «занято», пока сервер не
+// ответит и не пройдёт анимация выбора, — иначе второй клик (двойной или по
+// другой клетке) ушёл бы на сервер, когда вопрос уже открыт.
+function pickFromBoard(cell, round, theme, question) {
+  const board = cell.closest(".board");
+  if (!board || board.classList.contains("busy") || board.classList.contains("picking")) return;
+  board.classList.add("busy");
+  ws.selectQuestion(round, theme, question);
 }
 
 // Сколько показывается выбранный вопрос на табло, прежде чем налетит стая

@@ -135,6 +135,8 @@
 
     function onError(msg) {
       document.getElementById("err").textContent = msg;
+      // Сервер отказал в выборе вопроса — табло снова можно нажимать.
+      document.querySelectorAll(".board.busy").forEach(b => b.classList.remove("busy"));
       if (code && (msg === "game not found" || msg.startsWith("эта игра создана"))) {
         // Сохранённой игры больше нет — показываем форму создания заново.
         savedGame.clear("host");

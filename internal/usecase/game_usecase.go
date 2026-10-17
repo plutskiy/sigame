@@ -24,6 +24,8 @@ var (
 	// ErrNoGame — к «текущей игре» (пустой код) подключаются раньше, чем
 	// ведущий её создал. Клиенты по этому тексту ждут и пробуют снова.
 	ErrNoGame = errors.New("ведущий ещё не создал игру")
+	// ErrQuestionOpen — ведущий выбирает вопрос, пока предыдущий ещё не закрыт.
+	ErrQuestionOpen = errors.New("сейчас уже открыт вопрос — дождись, пока он закроется")
 )
 
 // MaxNameLength — максимальная длина имени игрока в символах.
@@ -438,7 +440,12 @@ func (u *gameUseCase) SelectQuestion(gameID string, ref domain.QuestionRef) (*do
 		return nil, err
 	}
 	if g.State != domain.StateRoundBoard {
-		return nil, fmt.Errorf("game %s is not showing round board", gameID)
+		// Повторный клик по уже открытому вопросу (двойной клик, клик во время
+		// анимации на табло) — не ошибка, просто ничего не меняем.
+		if g.Current != nil && *g.Current == ref {
+			return g, nil
+		}
+		return nil, ErrQuestionOpen
 	}
 	if g.Asked[ref] {
 		return nil, fmt.Errorf("question %+v already asked", ref)

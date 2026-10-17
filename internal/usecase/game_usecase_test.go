@@ -293,3 +293,23 @@ func TestSecret_AssignAndAnswer(t *testing.T) {
 		t.Errorf("State = %v, want %v (no retry for secret questions)", g.State, domain.StateRoundBoard)
 	}
 }
+
+func TestSelectQuestion_RepeatClickIsHarmless(t *testing.T) {
+	u, g, _, _ := newTestGame(t)
+	ref := domain.QuestionRef{Round: 0, Theme: 0, Question: 0}
+	if _, err := u.SelectQuestion(g.ID, ref); err != nil {
+		t.Fatal(err)
+	}
+	// Тот же вопрос ещё раз — не ошибка, состояние не меняется.
+	if got, err := u.SelectQuestion(g.ID, ref); err != nil || got == nil || g.State != domain.StateQuestionShown {
+		t.Fatalf("repeat SelectQuestion = %v, %v; state %v", got, err, g.State)
+	}
+	// Другой вопрос, пока открыт этот, — понятная ошибка.
+	other := domain.QuestionRef{Round: 0, Theme: 1, Question: 0}
+	if _, err := u.SelectQuestion(g.ID, other); err != ErrQuestionOpen {
+		t.Fatalf("SelectQuestion(other) error = %v, want ErrQuestionOpen", err)
+	}
+	if *g.Current != ref {
+		t.Fatalf("current question changed to %+v", *g.Current)
+	}
+}
