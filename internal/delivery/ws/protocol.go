@@ -26,6 +26,14 @@ type judgeMsg struct {
 	Correct bool `json:"correct"`
 }
 
+type bidMsg struct {
+	Amount int `json:"amount"`
+}
+
+type assignSecretMsg struct {
+	PlayerID string `json:"playerId"`
+}
+
 // stateMsg — исходящее сообщение с актуальным снимком игры, рассылается
 // каждому клиенту индивидуально (вид зависит от его роли, см. view.go).
 type stateMsg struct {

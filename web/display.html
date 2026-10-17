@@ -52,6 +52,7 @@
     noirSwarmPrepare(); // стая мышей для смены вопросов рисуется заранее
     let ws;
     let shownKey = null;     // какой вопрос (или табло) сейчас нарисован
+    let revealedKey = null;  // для какого вопроса уже показан текст (после торгов/секрета)
     let splashFor = null;    // для кого показана плашка «Отвечает…»
     let retryTimer = null;
     let seen = false;        // первая отрисовка после загрузки — без стаи мышей
@@ -139,14 +140,20 @@
       seen = true;
       const el = document.getElementById("stage");
       if (g.current) {
-        // Перерисовываем вопрос только когда открыт новый — иначе анимация
-        // чтения начиналась бы заново при каждом нажатии кнопки игроком.
+        // Перерисовываем вопрос только когда открыт новый, или когда он
+        // только что раскрылся после торгов/выбора секрета — иначе анимация
+        // чтения началась бы заново при каждом нажатии кнопки игроком.
         const key = "q" + questionKey(g);
-        if (key !== shownKey) {
+        const revealed = g.state !== "bidding" && g.state !== "secret_picking";
+        if (key !== shownKey || (revealed && revealedKey !== key)) {
           shownKey = key;
+          if (revealed) revealedKey = key;
+          const body = g.state === "bidding" ? `<div class="scene scene-text">Торги! Кто ответит?</div>`
+            : g.state === "secret_picking" ? `<div class="scene scene-text">Секрет! Ведущий выбирает получателя…</div>`
+            : readingScenesHtml(g.current.scenes);
           el.innerHTML = `<div class="question">
             <div class="question-price"><span class="plate">${g.current.price}</span></div>
-            ${readingScenesHtml(g.current.scenes)}
+            ${body}
           </div>`;
         }
         el.classList.toggle("paused", g.state === "answering");

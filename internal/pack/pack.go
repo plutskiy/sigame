@@ -19,10 +19,25 @@ type Scene struct {
 	Content string `json:"content"`
 }
 
+// QuestionType определяет игровой сценарий вопроса. Пустое значение (как у
+// старых паков без этого поля) равносильно QuestionNormal.
+type QuestionType string
+
+const (
+	QuestionNormal QuestionType = "normal"
+	// QuestionStake — вопрос-аукцион: вместо кнопки «Ответить» игроки сначала
+	// торгуются, кто будет отвечать и за какую ставку.
+	QuestionStake QuestionType = "stake"
+	// QuestionSecret — вопрос-секрет: ведущий сам назначает, кто отвечает,
+	// не раскрывая вопрос остальным до назначения.
+	QuestionSecret QuestionType = "secret"
+)
+
 type Question struct {
-	Price  int     `json:"price"`
-	Scenes []Scene `json:"scenes"`
-	Answer string  `json:"answer"`
+	Price  int          `json:"price"`
+	Type   QuestionType `json:"type,omitempty"`
+	Scenes []Scene      `json:"scenes"`
+	Answer string       `json:"answer"`
 }
 
 type Theme struct {

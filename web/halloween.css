@@ -120,6 +120,9 @@ h2 { font-size: 34px; margin: 12px 0 8px; }
   font-size: 16px; color: var(--muted);
 }
 
+.code-line a { color: var(--amber); text-decoration: underline; }
+.code-line a:hover { color: var(--vermilion); }
+
 :focus-visible { outline: 3px solid var(--mint); outline-offset: 3px; }
 
 /* ---------- Поля ввода ---------- */
@@ -413,6 +416,26 @@ button.ok { background: var(--green); color: var(--paper-ink); box-shadow: inset
   text-shadow: none;
 }
 .pcard.offline { filter: grayscale(1); opacity: .45; }
+
+/* Чья очередь выбирать вопрос — тонкая янтарная рамка вокруг карточки. */
+.pcard.picking { box-shadow: inset 0 0 0 2px var(--paper-800), 0 0 0 3px var(--amber), var(--shadow-hard-sm); }
+
+/* Ставка/пас во время аукциона — плашка снизу карточки игрока. */
+.pcard-bid {
+  margin: 4px -6px 0; padding: 3px 6px;
+  font-family: var(--font-label); font-weight: 700; font-size: 15px;
+  text-align: center; background: var(--paper-600); color: var(--paper-ink);
+}
+.pcard-bid.pass { color: var(--red); text-transform: uppercase; letter-spacing: .06em; font-size: 12px; }
+.pcard.bid-active .pcard-bid { background: var(--amber); }
+
+/* Значок на клетке табло: ставка/секрет, виден до открытия вопроса. */
+.board-badge {
+  position: absolute; top: 2px; right: 2px;
+  font-size: .55em; line-height: 1;
+  background: var(--night-900); color: var(--gold);
+  padding: 1px 4px; box-shadow: var(--shadow-hard-sm);
+}
 
 @keyframes stamp-in {
   0% { transform: scale(1.18); }

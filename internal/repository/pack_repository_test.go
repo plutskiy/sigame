@@ -16,8 +16,8 @@ func TestFilePackRepository_Load(t *testing.T) {
 	if len(p.Rounds) != 1 {
 		t.Fatalf("len(Rounds) = %d, want 1", len(p.Rounds))
 	}
-	if len(p.Rounds[0].Themes) != 2 {
-		t.Fatalf("len(Themes) = %d, want 2", len(p.Rounds[0].Themes))
+	if len(p.Rounds[0].Themes) != 4 {
+		t.Fatalf("len(Themes) = %d, want 4", len(p.Rounds[0].Themes))
 	}
 }
 

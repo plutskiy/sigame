@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"sigame/internal/domain"
+	"sigame/internal/pack"
 	"sigame/internal/repository"
 )
 
@@ -48,6 +49,15 @@ type GameUseCase interface {
 	SelectQuestion(gameID string, ref domain.QuestionRef) (*domain.Game, error)
 	Buzz(gameID, playerID string) (*domain.Game, error)
 	Judge(gameID string, correct bool) (*domain.Game, error)
+	// Bid поднимает ставку в вопросе-аукционе: amount должна быть строго
+	// больше текущего максимума (или не ниже номинала, если ставок ещё не
+	// было) и не больше очков игрока.
+	Bid(gameID, playerID string, amount int) (*domain.Game, error)
+	// PassBid — игрок безвозвратно выходит из текущего аукциона.
+	PassBid(gameID, playerID string) (*domain.Game, error)
+	// AssignSecret — ведущий назначает, кто отвечает на вопрос-секрет.
+	// recipientID не может совпадать с тем, чья была очередь выбирать вопрос.
+	AssignSecret(gameID, recipientID string) (*domain.Game, error)
 	// Read вызывает fn с игрой под тем же мьютексом, под которым её меняют
 	// остальные методы: так снимки для рассылки не читают игру посреди изменения.
 	Read(gameID string, fn func(g *domain.Game)) error
@@ -216,7 +226,28 @@ func (u *gameUseCase) StartGame(gameID string) (*domain.Game, error) {
 
 	g.CurrentRound = 0
 	g.State = domain.StateRoundBoard
+	g.CurrentPickerID = firstPicker(g)
 	return g, nil
+}
+
+// firstPicker выбирает, кто выбирает вопрос первым: первый игрок (не
+// ведущий) в том же детерминированном порядке (имя, затем ID), в котором
+// игроки показаны в GameView — чтобы подсветка очереди совпадала с тем, кого
+// увидит ведущий первым в списке.
+func firstPicker(g *domain.Game) string {
+	var best *domain.Player
+	for id, p := range g.Players {
+		if id == g.HostID {
+			continue
+		}
+		if best == nil || p.Name < best.Name || (p.Name == best.Name && p.ID < best.ID) {
+			best = p
+		}
+	}
+	if best == nil {
+		return ""
+	}
+	return best.ID
 }
 
 func (u *gameUseCase) SelectQuestion(gameID string, ref domain.QuestionRef) (*domain.Game, error) {
@@ -233,15 +264,79 @@ func (u *gameUseCase) SelectQuestion(gameID string, ref domain.QuestionRef) (*do
 	if g.Asked[ref] {
 		return nil, fmt.Errorf("question %+v already asked", ref)
 	}
-	if g.Question(ref) == nil {
+	q := g.Question(ref)
+	if q == nil {
 		return nil, fmt.Errorf("invalid question ref %+v", ref)
 	}
 
 	g.Current = &ref
 	g.LockedOut = make(map[string]bool)
 	g.AnsweringPlayerID = ""
-	g.State = domain.StateQuestionShown
+
+	switch q.Type {
+	case pack.QuestionStake:
+		g.Bids = make(map[string]int)
+		g.PassedBidders = make(map[string]bool)
+		g.WinningBid = 0
+		g.State = domain.StateBidding
+		if len(eligibleBidders(g, q.Price)) == 0 {
+			u.resolveBidding(g, ref)
+		}
+	case pack.QuestionSecret:
+		g.State = domain.StateSecretPicking
+	default:
+		g.State = domain.StateQuestionShown
+	}
 	return g, nil
+}
+
+// eligibleBidders — игроки (кроме ведущего), у которых очков хватает на
+// номинал вопроса-аукциона.
+func eligibleBidders(g *domain.Game, price int) []string {
+	var ids []string
+	for id, p := range g.Players {
+		if id == g.HostID {
+			continue
+		}
+		if p.Score >= price {
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
+
+// allBiddersPassed сообщает, спасовали ли уже все допущенные к аукциону игроки.
+func allBiddersPassed(g *domain.Game, price int) bool {
+	for _, id := range eligibleBidders(g, price) {
+		if !g.PassedBidders[id] {
+			return false
+		}
+	}
+	return true
+}
+
+// resolveBidding завершает аукцион: победитель — тот, кто поставил больше
+// всех; если ставок не было вообще, отвечает тот, чья была очередь выбирать
+// вопрос, за номинал.
+func (u *gameUseCase) resolveBidding(g *domain.Game, ref domain.QuestionRef) {
+	q := g.Question(ref)
+
+	maxBid, winner := 0, ""
+	for id, amount := range g.Bids {
+		if amount > maxBid {
+			maxBid, winner = amount, id
+		}
+	}
+	if maxBid == 0 {
+		winner = g.CurrentPickerID
+		maxBid = q.Price
+	}
+
+	g.WinningBid = maxBid
+	g.AnsweringPlayerID = winner
+	g.Bids = make(map[string]int)
+	g.PassedBidders = make(map[string]bool)
+	g.State = domain.StateAnswering
 }
 
 func (u *gameUseCase) Buzz(gameID, playerID string) (*domain.Game, error) {
@@ -268,6 +363,111 @@ func (u *gameUseCase) Buzz(gameID, playerID string) (*domain.Game, error) {
 	return g, nil
 }
 
+func (u *gameUseCase) Bid(gameID, playerID string, amount int) (*domain.Game, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	g, err := u.findByIDLocked(gameID)
+	if err != nil {
+		return nil, err
+	}
+	if g.State != domain.StateBidding {
+		return nil, fmt.Errorf("game %s is not bidding", gameID)
+	}
+	player, ok := g.Players[playerID]
+	if !ok || playerID == g.HostID {
+		return nil, fmt.Errorf("unknown player %s", playerID)
+	}
+	if g.PassedBidders[playerID] {
+		return nil, fmt.Errorf("player %s already passed", playerID)
+	}
+
+	ref := *g.Current
+	q := g.Question(ref)
+	if player.Score < q.Price {
+		return nil, fmt.Errorf("player %s does not have enough score to bid", playerID)
+	}
+	if amount > player.Score {
+		return nil, fmt.Errorf("bid %d exceeds player score %d", amount, player.Score)
+	}
+
+	minAllowed := q.Price
+	if max := maxBid(g.Bids); max > 0 {
+		minAllowed = max + 1
+	}
+	if amount < minAllowed {
+		return nil, fmt.Errorf("bid %d must be at least %d", amount, minAllowed)
+	}
+
+	g.Bids[playerID] = amount
+	return g, nil
+}
+
+func maxBid(bids map[string]int) int {
+	max := 0
+	for _, amount := range bids {
+		if amount > max {
+			max = amount
+		}
+	}
+	return max
+}
+
+func (u *gameUseCase) PassBid(gameID, playerID string) (*domain.Game, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	g, err := u.findByIDLocked(gameID)
+	if err != nil {
+		return nil, err
+	}
+	if g.State != domain.StateBidding {
+		return nil, fmt.Errorf("game %s is not bidding", gameID)
+	}
+	player, ok := g.Players[playerID]
+	if !ok || playerID == g.HostID {
+		return nil, fmt.Errorf("unknown player %s", playerID)
+	}
+	if g.PassedBidders[playerID] {
+		return g, nil
+	}
+
+	ref := *g.Current
+	q := g.Question(ref)
+	if player.Score < q.Price {
+		return nil, fmt.Errorf("player %s is not eligible to bid", playerID)
+	}
+
+	g.PassedBidders[playerID] = true
+	if allBiddersPassed(g, q.Price) {
+		u.resolveBidding(g, ref)
+	}
+	return g, nil
+}
+
+func (u *gameUseCase) AssignSecret(gameID, recipientID string) (*domain.Game, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	g, err := u.findByIDLocked(gameID)
+	if err != nil {
+		return nil, err
+	}
+	if g.State != domain.StateSecretPicking {
+		return nil, fmt.Errorf("game %s is not picking a secret recipient", gameID)
+	}
+	if _, ok := g.Players[recipientID]; !ok || recipientID == g.HostID {
+		return nil, fmt.Errorf("unknown player %s", recipientID)
+	}
+	if recipientID == g.CurrentPickerID {
+		return nil, fmt.Errorf("player %s picked this question and can't answer it", recipientID)
+	}
+
+	g.AnsweringPlayerID = recipientID
+	g.State = domain.StateAnswering
+	return g, nil
+}
+
 func (u *gameUseCase) Judge(gameID string, correct bool) (*domain.Game, error) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -284,13 +484,27 @@ func (u *gameUseCase) Judge(gameID string, correct bool) (*domain.Game, error) {
 	q := g.Question(ref)
 	player := g.Players[g.AnsweringPlayerID]
 
+	amount := q.Price
+	if q.Type == pack.QuestionStake {
+		amount = g.WinningBid
+	}
+
 	if correct {
-		player.Score += q.Price
+		player.Score += amount
+		g.CurrentPickerID = player.ID
 		u.closeQuestion(g, ref)
 		return g, nil
 	}
 
-	player.Score -= q.Price
+	player.Score -= amount
+
+	// Вопросы-аукционы и секреты назначают одного конкретного отвечающего —
+	// при неверном ответе выстрел один, другим шанс не передаётся.
+	if q.Type == pack.QuestionStake || q.Type == pack.QuestionSecret {
+		u.closeQuestion(g, ref)
+		return g, nil
+	}
+
 	g.LockedOut[player.ID] = true
 	g.AnsweringPlayerID = ""
 

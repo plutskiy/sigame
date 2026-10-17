@@ -5,11 +5,18 @@ import "sigame/internal/pack"
 type GameState string
 
 const (
-	StateLobby        GameState = "lobby"
-	StateRoundBoard   GameState = "round_board"
+	StateLobby         GameState = "lobby"
+	StateRoundBoard    GameState = "round_board"
 	StateQuestionShown GameState = "question_shown"
-	StateAnswering    GameState = "answering"
-	StateFinished     GameState = "finished"
+	StateAnswering     GameState = "answering"
+	StateFinished      GameState = "finished"
+
+	// StateBidding — открыт вопрос-аукцион: игроки, у кого хватает очков на
+	// номинал, по очереди поднимают ставку или пасуют.
+	StateBidding GameState = "bidding"
+	// StateSecretPicking — открыт вопрос-секрет: ведущий выбирает, кому из
+	// игроков (кроме выбравшего вопрос) его отдать.
+	StateSecretPicking GameState = "secret_picking"
 )
 
 type Role string
@@ -68,21 +75,39 @@ type Game struct {
 	// жать кнопку повторно, пока вопрос не закрыт.
 	LockedOut map[string]bool
 
-	// AnsweringPlayerID — кто сейчас нажал buzz и ждёт решения ведущего.
+	// AnsweringPlayerID — кто сейчас нажал buzz и ждёт решения ведущего, либо
+	// (для вопросов-аукционов/секретов) кто назначен отвечать без buzz.
 	AnsweringPlayerID string
+
+	// CurrentPickerID — чья очередь выбирать вопрос с табло: игрок, который
+	// последним ответил на вопрос верно (или первый игрок при старте игры).
+	// Используется, чтобы знать, кому «принадлежит» выбор вопроса-аукциона
+	// или вопроса-секрета (самому себе секрет отдать нельзя).
+	CurrentPickerID string
+
+	// Bids — ставки текущего аукциона: playerID -> сумма ставки (0, если
+	// игрок пока не ставил). Актуальны только пока State == StateBidding.
+	Bids map[string]int
+	// PassedBidders — кто безвозвратно спасовал в текущем аукционе.
+	PassedBidders map[string]bool
+	// WinningBid — ставка, за которую отвечает победитель аукциона; это сумма
+	// начисления/списания в Judge для вопроса-аукциона вместо номинала.
+	WinningBid int
 }
 
 func NewGame(id, code, packID string, p *pack.Package, hostID string) *Game {
 	return &Game{
-		ID:        id,
-		Code:      code,
-		PackID:    packID,
-		Pack:      p,
-		HostID:    hostID,
-		Players:   make(map[string]*Player),
-		State:     StateLobby,
-		Asked:     make(map[QuestionRef]bool),
-		LockedOut: make(map[string]bool),
+		ID:            id,
+		Code:          code,
+		PackID:        packID,
+		Pack:          p,
+		HostID:        hostID,
+		Players:       make(map[string]*Player),
+		State:         StateLobby,
+		Asked:         make(map[QuestionRef]bool),
+		LockedOut:     make(map[string]bool),
+		Bids:          make(map[string]int),
+		PassedBidders: make(map[string]bool),
 	}
 }
 

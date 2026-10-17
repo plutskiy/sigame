@@ -37,6 +37,9 @@ function connectGame({ onState, onError, onOpen }) {
       send({ type: "select_question", round, theme, question }),
     buzz: () => send({ type: "buzz" }),
     judge: (correct) => send({ type: "judge", correct }),
+    bid: (amount) => send({ type: "bid", amount }),
+    passBid: () => send({ type: "pass_bid" }),
+    assignSecret: (playerId) => send({ type: "assign_secret", playerId }),
     close: () => { stopped = true; if (socket) socket.close(); },
   };
   open();
@@ -108,7 +111,9 @@ function boardHtml(g, clickable) {
       const q = t.questions[qi];
       if (!q || q.asked) { html += `<div class="board-cell asked"></div>`; continue; }
       const pick = clickable ? ` role="button" tabindex="0" aria-label="${escapeHtml(t.name)}, ${q.price}" onclick="ws.selectQuestion(${g.currentRound},${ti},${qi})"` : "";
-      html += `<div class="board-cell"${pick}><span class="plate">${q.price}</span></div>`;
+      const badge = q.type === "stake" ? `<span class="board-badge" title="Вопрос со ставкой">★</span>`
+        : q.type === "secret" ? `<span class="board-badge" title="Вопрос с секретом">?</span>` : "";
+      html += `<div class="board-cell"${pick}>${badge}<span class="plate">${q.price}</span></div>`;
     }
   });
   return html + "</div></div></div>";
@@ -119,12 +124,23 @@ function playersHtml(g) {
   return (g.players || []).map(p => {
     let cls = `pcard acc-${playerColor(p)}`;
     if (p.id === g.answeringPlayerId) cls += " answering";
+    if (p.id === g.currentPickerId) cls += " picking";
     if (p.lockedOut) cls += " locked";
     if (!p.connected) cls += " offline";
+    let bid = "";
+    if (g.bidding) {
+      const b = g.bidding.bidders.find(x => x.playerId === p.id);
+      if (b) {
+        cls += b.passed ? " bid-passed" : b.amount ? " bid-active" : "";
+        bid = b.passed ? `<div class="pcard-bid pass">пас</div>`
+          : b.amount ? `<div class="pcard-bid">${b.amount}</div>` : "";
+      }
+    }
     return `<div class="${cls}">
       ${avatarHtml(p)}
       <div class="pcard-name">${escapeHtml(p.name)}</div>
       <div class="pcard-score${p.score < 0 ? " neg" : ""}">${p.score}</div>
+      ${bid}
     </div>`;
   }).join("");
 }

@@ -39,6 +39,10 @@
   .answer .kicker { color: var(--green); margin-right: 8px; }
   .judge { display: flex; gap: 12px; flex-wrap: wrap; }
   .judge button { font-size: 20px; padding: 12px 26px; }
+  .bidding-status { font-size: 16px; margin: 10px 0; }
+  .bidding-status ul { list-style: none; padding: 0; margin: 6px 0 0; display: flex; gap: 14px; flex-wrap: wrap; }
+  .secret-picker { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
+  .secret-picker button { font-size: 16px; padding: 8px 18px; }
 
   @media (max-width: 600px) {
     body { padding-bottom: 130px; }
@@ -59,7 +63,7 @@
       <input id="pack" placeholder="Имя пака (например halloween)" value="halloween">
       <button onclick="createGame()">Создать игру</button>
     </div>
-    <div class="code-line"><span class="kicker">Игра создана</span>Игроки заходят на <b id="joinUrl"></b>, табло — на /display.html
+    <div class="code-line"><span class="kicker">Игра создана</span>Игроки заходят на <b id="joinUrl"></b>, табло — на <a href="/display.html" target="_blank">/display.html</a>
       <button id="newGame" class="ghost" onclick="newGame()">Новая игра</button></div>
     <button id="start" onclick="ws.start()">Старт</button>
   </div></div>
@@ -154,17 +158,27 @@
 
       // Сцены перерисовываем только для нового вопроса, чтобы не сбрасывать анимацию чтения.
       const key = questionKey(g);
+      const caption = g.state === "bidding" ? "торги" : g.state === "secret_picking" ? "секрет — выберите получателя" : "вопрос открыт";
       if (key !== shownKey) {
         shownKey = key;
+        const scenes = g.current.scenes && g.current.scenes.length ? readingScenesHtml(g.current.scenes) : "";
         el.innerHTML = `<div class="question panel-dark">
-          <div class="question-head"><span class="question-price plate">${g.current.price}</span><span class="caption">вопрос открыт</span></div>
-          <div id="scenes">${readingScenesHtml(g.current.scenes)}</div>
+          <div class="question-head"><span class="question-price plate">${g.current.price}</span><span class="caption">${caption}</span></div>
+          <div id="scenes">${scenes}</div>
           <div id="controls"></div>
         </div>`;
+      } else {
+        el.querySelector(".caption").textContent = caption;
       }
       el.classList.toggle("paused", g.state === "answering");
 
       let html = "";
+      if (g.state === "bidding") {
+        html += biddingStatusHtml(g);
+      }
+      if (g.state === "secret_picking") {
+        html += secretPickerHtml(g);
+      }
       if (g.current.answer) html += `<div class="answer"><span class="kicker">Ответ</span>${escapeHtml(g.current.answer)}</div>`;
       if (g.state === "answering") {
         html += `<div class="judge">
@@ -173,6 +187,31 @@
         </div>`;
       }
       document.getElementById("controls").innerHTML = html;
+    }
+
+    // Статус торгов: номинал, текущий максимум, кто ещё в деле.
+    function biddingStatusHtml(g) {
+      const b = g.bidding;
+      if (!b) return "";
+      const rows = b.bidders.map(x => {
+        const p = g.players.find(y => y.id === x.playerId);
+        const name = p ? escapeHtml(p.name) : x.playerId;
+        const status = !x.eligible ? "не хватает очков" : x.passed ? "пас" : x.amount ? `${x.amount}` : "думает…";
+        return `<li>${name}: ${status}</li>`;
+      }).join("");
+      return `<div class="bidding-status">
+        <div>Номинал: ${b.minBid}${b.maxBid ? `, текущий максимум: ${b.maxBid}` : ""}</div>
+        <ul>${rows}</ul>
+      </div>`;
+    }
+
+    // Кнопки «отдать вопрос» — все игроки, кроме того, чья была очередь выбирать.
+    function secretPickerHtml(g) {
+      const buttons = (g.players || [])
+        .filter(p => p.id !== g.currentPickerId)
+        .map(p => `<button onclick="ws.assignSecret('${p.id}')">${escapeHtml(p.name)}</button>`)
+        .join("");
+      return `<div class="secret-picker">${buttons}</div>`;
     }
 
     fetch("/join-info").then(r => r.json()).then(info => {

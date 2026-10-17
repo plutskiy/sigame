@@ -25,6 +25,25 @@ type GameView struct {
 
 	Players           []PlayerView `json:"players"`
 	AnsweringPlayerID string       `json:"answeringPlayerId,omitempty"`
+
+	// CurrentPickerID — чья очередь выбирать вопрос с табло.
+	CurrentPickerID string `json:"currentPickerId,omitempty"`
+	// Bidding — статус аукциона, заполняется только пока State == "bidding".
+	Bidding *BiddingView `json:"bidding,omitempty"`
+}
+
+// BiddingView — статус текущего аукциона для всех клиентов.
+type BiddingView struct {
+	MinBid  int          `json:"minBid"`
+	MaxBid  int          `json:"maxBid"`
+	Bidders []BidderView `json:"bidders"`
+}
+
+type BidderView struct {
+	PlayerID string `json:"playerId"`
+	Amount   int    `json:"amount"`
+	Passed   bool   `json:"passed"`
+	Eligible bool   `json:"eligible"`
 }
 
 type RoundView struct {
@@ -38,8 +57,9 @@ type ThemeView struct {
 }
 
 type QuestionCell struct {
-	Price int  `json:"price"`
-	Asked bool `json:"asked"`
+	Price int    `json:"price"`
+	Asked bool   `json:"asked"`
+	Type  string `json:"type,omitempty"` // "stake"/"secret", пусто для обычных
 }
 
 type QuestionView struct {
@@ -73,6 +93,7 @@ func BuildView(g *domain.Game, role domain.Role, playerID string) GameView {
 		YourPlayerID:      playerID,
 		CurrentRound:      g.CurrentRound,
 		AnsweringPlayerID: g.AnsweringPlayerID,
+		CurrentPickerID:   g.CurrentPickerID,
 	}
 
 	if g.State != domain.StateLobby && g.State != domain.StateFinished {
@@ -81,6 +102,10 @@ func BuildView(g *domain.Game, role domain.Role, playerID string) GameView {
 
 	if g.Current != nil {
 		v.Current = buildQuestionView(g, *g.Current, role)
+	}
+
+	if g.State == domain.StateBidding {
+		v.Bidding = buildBiddingView(g)
 	}
 
 	for id, p := range g.Players {
@@ -120,6 +145,7 @@ func buildRoundView(g *domain.Game) *RoundView {
 			tv.Questions = append(tv.Questions, QuestionCell{
 				Price: q.Price,
 				Asked: g.Asked[ref],
+				Type:  string(q.Type),
 			})
 		}
 		rv.Themes = append(rv.Themes, tv)
@@ -137,12 +163,43 @@ func buildQuestionView(g *domain.Game, ref domain.QuestionRef, role domain.Role)
 		Theme:    ref.Theme,
 		Question: ref.Question,
 		Price:    q.Price,
-		Scenes:   resolveSceneURLs(g.PackID, q.Scenes),
+	}
+
+	// Пока идёт аукцион или ведущий выбирает получателя секрета, сам вопрос
+	// не раскрывается игрокам и табло (категория/номинал уже видны отдельно).
+	// Секрет-вопрос ведущий видит сразу, чтобы успеть его прочитать.
+	hidden := g.State == domain.StateBidding || g.State == domain.StateSecretPicking
+	if !hidden || role == domain.RoleHost {
+		qv.Scenes = resolveSceneURLs(g.PackID, q.Scenes)
 	}
 	if role == domain.RoleHost {
 		qv.Answer = q.Answer
 	}
 	return qv
+}
+
+// buildBiddingView собирает статус аукциона для всех допущенных игроков
+// (кроме ведущего). Eligible — у кого очков хватает на номинал вопроса.
+func buildBiddingView(g *domain.Game) *BiddingView {
+	q := g.Question(*g.Current)
+	bv := &BiddingView{MinBid: q.Price, MaxBid: 0}
+	for id, p := range g.Players {
+		if id == g.HostID {
+			continue
+		}
+		amount := g.Bids[id]
+		if amount > bv.MaxBid {
+			bv.MaxBid = amount
+		}
+		bv.Bidders = append(bv.Bidders, BidderView{
+			PlayerID: id,
+			Amount:   amount,
+			Passed:   g.PassedBidders[id],
+			Eligible: p.Score >= q.Price,
+		})
+	}
+	sort.Slice(bv.Bidders, func(i, j int) bool { return bv.Bidders[i].PlayerID < bv.Bidders[j].PlayerID })
+	return bv
 }
 
 // resolveSceneURLs превращает пути к медиа, относительные к каталогу пака
