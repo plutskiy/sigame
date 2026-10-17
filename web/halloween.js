@@ -69,18 +69,79 @@
   // направо (вопрос появился), -1 — справа налево (вопрос ушёл). В середине
   // пролёта экран закрыт целиком — тогда вызывается onCovered, чтобы подменить
   // содержимое незаметно. Промис выполняется, когда стая улетела.
+  //
+  // Чтобы не подвисало, стая рисуется заранее и один раз — в несколько больших
+  // слоёв (дальние мыши; ближние с крыльями вверх и вниз), а во время пролёта
+  // браузер только двигает слои и переключает кадры крыльев (transform и
+  // opacity — без перерисовки, на композиторе, даже пока страница занята).
   const SWARM_MS = 2400;
   const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   // Сколько длится пролёт (0 — анимации отключены в системе).
   window.noirSwarmMs = () => (reducedMotion() ? 0 : SWARM_MS);
 
-  window.noirBatSwarm = function (dir, onCovered) {
-    if (reducedMotion()) { if (onCovered) onCovered(); return Promise.resolve(); }
-    dir = dir < 0 ? -1 : 1;
+  const batImg = new Image();
+  batImg.src = `${A}bats.webp`;
+  const batReady = batImg.decode().catch(() => {});
+
+  let swarm = null; // готовая стая под текущий размер окна
+  function buildSwarm() {
     const W = innerWidth, H = innerHeight, M = Math.max(W, H);
     const rnd = (a, b) => a + Math.random() * (b - a);
-    // Стая: редкий «хвост» F по краям и плотное ядро C (шире экрана) посередине.
+    // Редкий «хвост» F по краям и плотное ядро C (шире экрана) посередине.
     const F = 0.45 * W, C = 1.5 * W, Wc = 2 * F + C;
+
+    const bats = [];
+    const sizeOf = () => rnd(0.09, 0.2) * M;
+    const avg = 0.145 * M, per = avg * avg * 0.5 * 0.55; // площадь, которую закрывает одна мышь
+    // Ядро: сетка с разбросом, чтобы не было дыр.
+    const cols = Math.max(5, Math.round(C / (avg * 0.55))), rows = Math.max(4, Math.round(H / (avg * 0.32)));
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) bats.push([F + (c + rnd(.1, .9)) * C / cols, (r + rnd(.1, .9)) * H / rows, sizeOf()]);
+    }
+    // Хвосты: чем дальше от ядра, тем реже.
+    const tail = Math.round(F * H / per * 0.45);
+    for (let i = 0; i < tail; i++) {
+      const d = Math.pow(Math.random(), 1.8) * F; // расстояние от ядра
+      bats.push([Math.random() < 0.5 ? F - d : F + C + d, rnd(0, H), sizeOf() * (1 - d / F * 0.4)]);
+    }
+    bats.sort((p, q) => p[2] - q[2]); // мелкие (дальние) — первыми
+    const split = 0.14 * M;
+
+    // Слой — canvas на всю стаю; scale — его разрешение относительно CSS-пикселей
+    // (дальний слой мельче и чуть размыт, как не в фокусе).
+    const layer = (scale, cls) => {
+      const c = document.createElement("canvas");
+      c.className = cls;
+      c.width = Math.round(Wc * scale); c.height = Math.round(H * 1.1 * scale);
+      const g = c.getContext("2d");
+      g.scale(scale, scale);
+      g.translate(0, H * 0.05);
+      return [c, g];
+    };
+    const near = Math.min(devicePixelRatio || 1, 1, 8000 / Wc);
+    const [far, gf] = layer(near * 0.6, "far");
+    const [up, gu] = layer(near, "near up");
+    const [down, gd] = layer(near, "near down");
+    const iw = batImg.naturalWidth, ih = batImg.naturalHeight;
+    // k — сжатие крыльев по вертикали (взмах).
+    const draw = (g, x, y, size, k, tilt) => {
+      const h = size * ih / iw;
+      g.save();
+      g.translate(x, y);
+      g.rotate(tilt);
+      g.drawImage(batImg, -size / 2, -h / 2 + h * (1 - k) * 0.3, size, h * k);
+      g.restore();
+    };
+    for (const g of [gf, gu, gd]) { g.shadowColor = "rgba(0,0,0,.55)"; g.shadowBlur = 8; g.shadowOffsetY = 5; }
+    for (const [x, y, size] of bats) {
+      const tilt = rnd(-.24, .24);
+      if (size < split) { draw(gf, x, y, size, 1, tilt); continue; }
+      // У половины ближних мышей в кадре «up» крылья подняты, у другой — опущены,
+      // в кадре «down» наоборот: переключение кадров выглядит как взмахи вразнобой.
+      const flip = Math.random() < 0.5;
+      draw(gu, x, y, size, flip ? 1 : .72, tilt);
+      draw(gd, x, y, size, flip ? .72 : 1, tilt);
+    }
 
     const box = document.createElement("div");
     box.className = "bat-swarm";
@@ -90,36 +151,33 @@
     fly.style.width = Wc + "px";
     const flock = document.createElement("div");
     flock.className = "swarm-flock";
-    if (dir < 0) flock.style.transform = "scaleX(-1)";
-    // Под ядром — тёмная мгла, чтобы между мышами экран не просвечивал.
+    // Под ядром — мгла, чтобы между мышами экран не просвечивал.
     const pct = (x) => (x / Wc * 100).toFixed(2) + "%";
     flock.style.background = `linear-gradient(90deg, transparent ${pct(F - 0.2 * W)}, var(--night-900) ${pct(F)}, var(--night-900) ${pct(F + C)}, transparent ${pct(F + C + 0.2 * W)})`;
-
-    const bat = (x, y, size) => {
-      const el = document.createElement("i");
-      el.style.cssText = `left:${(x - size / 2).toFixed(0)}px;top:${(y - size / 4).toFixed(0)}px;width:${size.toFixed(0)}px;` +
-        `animation-duration:${rnd(.5, .9).toFixed(2)}s;animation-delay:-${rnd(0, .9).toFixed(2)}s;--tilt:${rnd(-14, 14).toFixed(0)}deg`;
-      el.innerHTML = img("", "bats");
-      flock.append(el);
-    };
-    const sizeOf = () => rnd(0.09, 0.2) * M;
-    const avg = 0.145 * M, per = avg * avg * 0.5 * 0.55; // площадь, которую закрывает одна мышь
-    // Ядро: сетка с разбросом, чтобы не было дыр.
-    const cols = Math.max(5, Math.round(C / (avg * 0.55))), rows = Math.max(4, Math.round(H / (avg * 0.32)));
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        bat(F + (c + rnd(.1, .9)) * C / cols, (r + rnd(.1, .9)) * H / rows, sizeOf());
-      }
-    }
-    // Хвосты: чем дальше от ядра, тем реже.
-    const tail = Math.round(F * H / per * 0.45);
-    for (let i = 0; i < tail; i++) {
-      const d = Math.pow(Math.random(), 1.8) * F; // расстояние от ядра
-      const x = Math.random() < 0.5 ? F - d : F + C + d;
-      bat(x, rnd(0, H), sizeOf() * (1 - d / F * 0.4));
-    }
+    const bobFar = document.createElement("div"), bobNear = document.createElement("div");
+    bobFar.className = bobNear.className = "swarm-bob";
+    bobFar.append(far); bobNear.append(up, down);
+    flock.append(bobFar, bobNear);
     fly.append(flock);
     box.append(fly);
+    swarm = { W, H, F, C, Wc, box, fly, flock, bobFar, bobNear, up, down };
+  }
+
+  // Заранее собрать стаю (табло и ведущий зовут при загрузке), чтобы первый
+  // пролёт не тратил время на рисование.
+  window.noirSwarmPrepare = function () {
+    if (reducedMotion()) return;
+    batReady.then(() => (window.requestIdleCallback || setTimeout)(() => {
+      if (!swarm || swarm.W !== innerWidth || swarm.H !== innerHeight) buildSwarm();
+    }));
+  };
+
+  window.noirBatSwarm = function (dir, onCovered) {
+    if (reducedMotion() || !batImg.naturalWidth) { if (onCovered) onCovered(); return Promise.resolve(); }
+    dir = dir < 0 ? -1 : 1;
+    if (!swarm || swarm.W !== innerWidth || swarm.H !== innerHeight) buildSwarm();
+    const { W, F, C, Wc, box, fly, flock, bobFar, bobNear, up, down } = swarm;
+    flock.style.transform = dir < 0 ? "scaleX(-1)" : "";
     document.body.append(box);
 
     // Экран закрыт целиком, пока сдвиг стаи между W-C-F и -F. Стая влетает
@@ -127,11 +185,26 @@
     // четверть пролёта) и улетает; содержимое подменяется ровно посередине.
     const xs = [-Wc, W - C - F + 2, -F - 2, W];
     if (dir < 0) xs.reverse();
-    const anim = fly.animate(
-      xs.map((x, i) => ({ transform: `translateX(${x}px)`, offset: [0, .37, .63, 1][i] })),
-      { duration: SWARM_MS, easing: "linear", fill: "both" });
+    const anims = [
+      fly.animate(xs.map((x, i) => ({ transform: `translate3d(${x}px,0,0)`, offset: [0, .37, .63, 1][i] })),
+        { duration: SWARM_MS, easing: "linear", fill: "both" }),
+      // Покачивание слоёв и взмахи крыльев (переключение кадров).
+      bobFar.animate([{ transform: "translate3d(0,-1.5%,0)" }, { transform: "translate3d(0,1.5%,0)" }],
+        { duration: 520, direction: "alternate", iterations: Infinity, easing: "ease-in-out" }),
+      bobNear.animate([{ transform: "translate3d(0,1.2%,0)" }, { transform: "translate3d(0,-1.2%,0)" }],
+        { duration: 410, direction: "alternate", iterations: Infinity, easing: "ease-in-out" }),
+      up.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 110, direction: "alternate", iterations: Infinity, easing: "steps(1, end)" }),
+      down.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 110, direction: "alternate", iterations: Infinity, easing: "steps(1, end)" }),
+    ];
+
+    // Подмена и завершение — по таймерам, а не по кадрам: во вкладке в фоне
+    // кадры не идут, а игра должна продолжаться.
     if (onCovered) setTimeout(onCovered, SWARM_MS / 2);
-    return anim.finished.then(() => box.remove());
+    return new Promise((resolve) => setTimeout(() => {
+      anims.forEach((a) => a.cancel());
+      box.remove();
+      resolve();
+    }, SWARM_MS + 30));
   };
 
   const root = document.createElement("div");

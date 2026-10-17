@@ -547,15 +547,12 @@ button.ok { background: var(--green); color: var(--paper-ink); box-shadow: inset
   100% { transform: translate(calc(100vw + 160px), 0); }
 }
 
-/* Стая при появлении и уходе вопроса (noirBatSwarm): сплошной стеной поверх всего. */
-body > .bat-swarm { position: fixed; inset: 0; z-index: 60; pointer-events: none; overflow: hidden; }
+/* Стая при появлении и уходе вопроса (noirBatSwarm): заранее нарисованные слои поверх всего. */
+body > .bat-swarm { position: fixed; inset: 0; z-index: 60; pointer-events: none; overflow: hidden; contain: strict; }
 .swarm-fly { position: absolute; top: 0; bottom: 0; left: 0; will-change: transform; }
-.swarm-flock { position: absolute; inset: 0; }
-.swarm-flock i { position: absolute; animation: swarm-bob ease-in-out infinite alternate; }
-.swarm-flock img { display: block; width: 100%; filter: drop-shadow(0 6px 10px rgba(0,0,0,.6)); animation: swarm-flap .16s ease-in-out infinite alternate; }
-.swarm-flock i:nth-child(odd) img { animation-duration: .21s; animation-delay: -.08s; }
-@keyframes swarm-bob { from { transform: translateY(-14%) rotate(var(--tilt)); } to { transform: translateY(14%) rotate(calc(var(--tilt) * -1)); } }
-@keyframes swarm-flap { from { transform: scaleY(1); } to { transform: scaleY(.72) translateY(6%); } }
+.swarm-flock, .swarm-bob { position: absolute; inset: 0; }
+.swarm-bob { will-change: transform; }
+.swarm-bob canvas { position: absolute; left: 0; top: -5%; width: 100%; height: 110%; will-change: opacity; }
 
 .hw-zombie { left: 4px; bottom: -6px; width: 170px; animation: hw-rise 4s steps(8) infinite alternate; }
 @keyframes hw-rise { from { transform: translateY(14px) rotate(-2deg); } to { transform: translateY(0) rotate(2deg); } }
