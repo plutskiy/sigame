@@ -20,6 +20,10 @@
   /* Пока игрок отвечает, вопрос занимает верх, под ним — плашка «Отвечает…» (44% высоты). */
   #arena.answering #stage { flex: 0 0 56%; }
   #arena.answering .scene-text { font-size: clamp(20px, 3vw, 46px); }
+  /* Открытие ответов на вопрос для всех: вопрос мельче, под ним лента. */
+  #stage.all-reveal .question { justify-content: flex-start; padding-top: 10px; gap: 12px; }
+  #stage.all-reveal .scene-text { font-size: clamp(18px, 2.4vw, 38px); }
+  #stage.all-reveal img.scene, #stage.all-reveal video.scene { max-height: 16vh; }
   #stage .casino, #stage .pull { justify-content: center; }
   .question-price { font-size: clamp(22px, 3vw, 44px); }
   .scene-text { font-size: clamp(24px, 4vw, 64px); max-width: 1400px; }
@@ -209,6 +213,7 @@
           </div>`;
         }
         el.classList.toggle("paused", g.state === "answering");
+        renderAllFeed(el, g);
         return;
       }
       shownKey = null;
@@ -216,6 +221,41 @@
       pull = null;
       el.classList.remove("paused");
       el.innerHTML = g.round ? boardHtml(g, false) : lobbyHtml(g);
+    }
+
+    // Вопрос для всех: когда ведущий открывает ответы, под вопросом растёт
+    // лента сообщений — новое выскакивает, оценённое получает штамп ✓/✗.
+    // Уже показанные сообщения не перерисовываем, чтобы анимация не повторялась.
+    function renderAllFeed(el, g) {
+      const stage = el;
+      const reveal = g.state === "all_reveal" && g.all;
+      stage.classList.toggle("all-reveal", !!reveal);
+      const q = stage.querySelector(".question");
+      let feed = q && q.querySelector(".all-feed");
+      if (!reveal) { if (feed) feed.remove(); return; }
+      if (!feed) { feed = document.createElement("div"); feed.className = "all-feed"; q.append(feed); }
+      const shown = g.all.answers.filter(a => a.shown);
+      shown.forEach((a, i) => {
+        const current = i === shown.length - 1 && !a.judged;
+        const old = feed.querySelector(`.chat-msg[data-id="${a.playerId}"]`);
+        const html = chatMessageHtml(g, a, current);
+        if (!old) {
+          feed.insertAdjacentHTML("beforeend", html);
+          feed.lastElementChild.classList.add("pop");
+          if (window.noirSound) noirSound.play("message");
+        } else if (old.dataset.judged !== String(a.judged) || old.classList.contains("current") !== current) {
+          const tmp = document.createElement("div");
+          tmp.innerHTML = html;
+          const fresh = tmp.firstElementChild;
+          if (a.judged && old.dataset.judged !== "true") fresh.classList.add("stamped");
+          old.replaceWith(fresh);
+          fresh.dataset.judged = String(a.judged);
+          return;
+        }
+        feed.querySelector(`.chat-msg[data-id="${a.playerId}"]`).dataset.judged = String(a.judged);
+      });
+      // Последние сообщения всегда видны: лента прокручена вниз.
+      feed.scrollTop = feed.scrollHeight;
     }
 
     // Ставки вскрыты — на несколько секунд крупно: у кого самая большая

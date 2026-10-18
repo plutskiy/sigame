@@ -263,6 +263,49 @@ func (h *Handler) handle(c *Client, msgType string, raw []byte) error {
 		h.hub.Broadcast(g)
 		return nil
 
+	case "all_answer":
+		var m answerMsg
+		if err := json.Unmarshal(raw, &m); err != nil {
+			return err
+		}
+		g, err := h.hub.games.SubmitAnswer(c.gameID, c.playerID, m.Text)
+		if err != nil {
+			return err
+		}
+		h.hub.Broadcast(g)
+		return nil
+
+	case "all_start_reveal", "all_reveal_next", "all_close":
+		if c.role != domain.RoleHost {
+			return errors.New("это может только ведущий")
+		}
+		act := map[string]func(string) (*domain.Game, error){
+			"all_start_reveal": h.hub.games.StartReveal,
+			"all_reveal_next":  h.hub.games.RevealNext,
+			"all_close":        h.hub.games.CloseAll,
+		}[msgType]
+		g, err := act(c.gameID)
+		if err != nil {
+			return err
+		}
+		h.hub.Broadcast(g)
+		return nil
+
+	case "all_judge":
+		if c.role != domain.RoleHost {
+			return errors.New("оценивать может только ведущий")
+		}
+		var m judgeMsg
+		if err := json.Unmarshal(raw, &m); err != nil {
+			return err
+		}
+		g, err := h.hub.games.JudgeAnswer(c.gameID, m.Correct)
+		if err != nil {
+			return err
+		}
+		h.hub.Broadcast(g)
+		return nil
+
 	case "casino_close":
 		if c.role != domain.RoleHost {
 			return errors.New("закрыть казино может только ведущий")

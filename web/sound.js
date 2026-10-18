@@ -147,6 +147,11 @@
       bell(note(83), t, 0.7, 0.05 * v, bus, 0);
       [79, 83, 86, 91].forEach((n, i) => bell(note(n), t + 0.12 + i * 0.05, 0.35, 0.04 * v, bus, (i - 1.5) * 0.3));
     },
+    // Сообщение: короткий двойной «блип», как пришедшее в мессенджере.
+    message(t, v) {
+      tone("sine", note(84), t, 0.09, 0.16 * v);
+      tone("sine", note(91), t + 0.08, 0.14, 0.14 * v);
+    },
     // Свайп карточки: шорох-«вжух» слева направо.
     swipe(t, v) {
       const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();

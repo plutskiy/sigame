@@ -37,6 +37,25 @@ type GameView struct {
 	Casino *CasinoView `json:"casino,omitempty"`
 	// Pull — карточки вопроса-«крутки», пока он идёт.
 	Pull *PullView `json:"pull,omitempty"`
+	// All — ответы на вопрос для всех, пока он идёт.
+	All *AllView `json:"all,omitempty"`
+}
+
+// AllView — вопрос для всех. Текст ответа виден ведущему всегда, самому
+// игроку — свой, остальным и табло — только когда ответ открыт.
+type AllView struct {
+	Answers  []AllAnswerView `json:"answers"` // в порядке открытия
+	Revealed int             `json:"revealed"`
+	MaxLen   int             `json:"maxLen"`
+}
+
+type AllAnswerView struct {
+	PlayerID  string `json:"playerId"`
+	Submitted bool   `json:"submitted"`
+	Text      string `json:"text,omitempty"`
+	Shown     bool   `json:"shown"` // открыт на табло
+	Judged    bool   `json:"judged"`
+	Correct   bool   `json:"correct"`
 }
 
 // PullView — крутка для всех клиентов. Cards — только уже открытые карточки
@@ -177,6 +196,9 @@ func BuildView(g *domain.Game, role domain.Role, playerID string) GameView {
 	if g.Pull != nil && g.Current != nil {
 		v.Pull = buildPullView(g)
 	}
+	if g.All != nil && g.Current != nil {
+		v.All = buildAllView(g, role, playerID)
+	}
 
 	for id, p := range g.Players {
 		if id == g.HostID {
@@ -253,6 +275,21 @@ func buildQuestionView(g *domain.Game, ref domain.QuestionRef, role domain.Role)
 		qv.Answer = q.Answer
 	}
 	return qv
+}
+
+func buildAllView(g *domain.Game, role domain.Role, viewerID string) *AllView {
+	all := g.All
+	av := &AllView{Revealed: all.Revealed, MaxLen: domain.AllAnswerMaxLen}
+	for i, id := range all.Order {
+		a := all.Answers[id]
+		shown := i < all.Revealed
+		v := AllAnswerView{PlayerID: id, Submitted: a.Submitted, Shown: shown, Judged: a.Judged, Correct: a.Correct}
+		if shown || role == domain.RoleHost || id == viewerID {
+			v.Text = a.Text
+		}
+		av.Answers = append(av.Answers, v)
+	}
+	return av
 }
 
 func buildPullView(g *domain.Game) *PullView {

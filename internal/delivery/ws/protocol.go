@@ -34,6 +34,10 @@ type pullSwipeMsg struct {
 	Take bool `json:"take"`
 }
 
+type answerMsg struct {
+	Text string `json:"text"`
+}
+
 type emoteMsg struct {
 	Emote string `json:"emote"`
 }

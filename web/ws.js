@@ -51,6 +51,11 @@ function connectGame({ onState, onError, onOpen }) {
     pullDecline: () => send({ type: "pull_decline" }),
     pullSwipe: (take) => send({ type: "pull_swipe", take }),
     pullClose: () => send({ type: "pull_close" }),
+    allAnswer: (text) => send({ type: "all_answer", text }),
+    allStartReveal: () => send({ type: "all_start_reveal" }),
+    allRevealNext: () => send({ type: "all_reveal_next" }),
+    allJudge: (correct) => send({ type: "all_judge", correct }),
+    allClose: () => send({ type: "all_close" }),
     close: () => { stopped = true; if (socket) socket.close(); },
   };
   open();
@@ -125,7 +130,8 @@ function boardHtml(g, clickable) {
       const badge = q.type === "stake" ? `<span class="board-badge" title="Вопрос со ставкой">★</span>`
         : q.type === "secret" ? `<span class="board-badge" title="Вопрос с секретом">?</span>`
         : q.type === "casino" ? `<span class="board-badge" title="Вопрос-казино">777</span>`
-        : q.type === "pull" ? `<span class="board-badge" title="Вопрос-крутка">♥</span>` : "";
+        : q.type === "pull" ? `<span class="board-badge" title="Вопрос-крутка">♥</span>`
+        : q.type === "all" ? `<span class="board-badge" title="Вопрос для всех">ВСЕ</span>` : "";
       html += `<div class="board-cell" data-t="${ti}" data-q="${qi}"${pick}>${badge}<span class="plate">${q.price}</span></div>`;
     }
   });
@@ -192,7 +198,18 @@ function playersHtml(g) {
         bid = b.passed ? `<div class="pcard-bid pass">пас</div>` : `<div class="pcard-bid">${b.amount}</div>`;
       }
     }
+    // Вопрос для всех: пока игрок пишет — пузырёк с тремя точками, отправил —
+    // «✓», ответ открыт и оценён — ✓/✗ (сам текст — в ленте на табло).
+    let chat = "";
+    const ans = g.all && g.all.answers.find(x => x.playerId === p.id);
+    if (ans) {
+      chat = ans.judged ? `<span class="chat-mini ${ans.correct ? "ok" : "bad"}">${ans.correct ? "✓" : "✗"}</span>`
+        : ans.shown ? `<span class="chat-mini shown">💬</span>`
+        : ans.submitted ? `<span class="chat-mini done">✓</span>`
+        : `<span class="chat-mini typing" aria-label="пишет ответ"><i></i><i></i><i></i></span>`;
+    }
     return `<div class="${cls}">
+      ${chat}
       ${avatarHtml(p)}
       <div class="pcard-name">${escapeHtml(p.name)}</div>
       <div class="pcard-score${p.score < 0 ? " neg" : ""}">${p.score}</div>
@@ -226,6 +243,19 @@ function streakHtml(p, where) {
   if (n < STREAK_MIN) return "";
   const cls = `streak streak-${where}${n >= STREAK_BLAZE ? " blaze" : ""}${up ? " up" : ""}`;
   return `<span class="${cls}" title="${n} верных ответов подряд">${flameSvg()}<b>${n}</b></span>`;
+}
+
+// Сообщение с ответом игрока для ленты на табло (вопрос для всех): аватарка,
+// имя и пузырь с текстом; оценённый ответ — со штампом ✓/✗.
+function chatMessageHtml(g, ans, current) {
+  const p = (g.players || []).find(x => x.id === ans.playerId) || { id: ans.playerId, name: "Игрок" };
+  const verdict = ans.judged ? `<span class="chat-verdict ${ans.correct ? "ok" : "bad"}">${ans.correct ? "✓ верно" : "✗ мимо"}</span>` : "";
+  const text = ans.submitted ? escapeHtml(ans.text || "") : `<i class="chat-empty">не успел ответить</i>`;
+  return `<div class="chat-msg acc-${playerColor(p)}${current ? " current" : ""}${ans.judged ? (ans.correct ? " ok" : " bad") : ""}" data-id="${ans.playerId}">
+    ${avatarHtml(p, "chat-ava")}
+    <div class="chat-body"><div class="chat-name">${escapeHtml(p.name)}</div><div class="chat-text">${text}</div></div>
+    ${verdict}
+  </div>`;
 }
 
 // Номер подписного цвета игрока (выдаёт сервер по порядку входа), 0..5.

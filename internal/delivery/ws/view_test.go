@@ -56,3 +56,40 @@ func TestBuildView_HidesOtherBids(t *testing.T) {
 		t.Fatalf("auction view = %+v", v.Auction)
 	}
 }
+
+// Вопрос для всех: чужой ответ не виден, пока ведущий его не открыл.
+func TestBuildView_HidesAnswersUntilShown(t *testing.T) {
+	u := usecase.NewGameUseCase(repository.NewFilePackRepository("../../pack/example"))
+	g, _ := u.CreateGame("halloween", "host")
+	p1, _, _ := u.JoinGame(g.Code, domain.RolePlayer, "Петя", "s1")
+	p2, _, _ := u.JoinGame(g.Code, domain.RolePlayer, "Вася", "s2")
+	_, _ = u.StartGame(g.ID)
+	if _, err := u.SelectQuestion(g.ID, domain.QuestionRef{Round: 0, Theme: 2, Question: 1}); err != nil {
+		t.Fatal(err)
+	}
+	_, _ = u.SubmitAnswer(g.ID, p1.ID, "тыква")
+	text := func(v GameView, id string) string {
+		for _, a := range v.All.Answers {
+			if a.PlayerID == id {
+				return a.Text
+			}
+		}
+		return "?"
+	}
+	if got := text(BuildView(g, domain.RoleDisplay, ""), p1.ID); got != "" {
+		t.Fatalf("display sees %q before reveal", got)
+	}
+	if got := text(BuildView(g, domain.RolePlayer, p2.ID), p1.ID); got != "" {
+		t.Fatalf("other player sees %q", got)
+	}
+	if got := text(BuildView(g, domain.RoleHost, g.HostID), p1.ID); got != "тыква" {
+		t.Fatalf("host sees %q", got)
+	}
+	_, _ = u.SubmitAnswer(g.ID, p2.ID, "репа")
+	_, _ = u.RevealNext(g.ID) // Вася (p2) первым
+	_, _ = u.JudgeAnswer(g.ID, false)
+	_, _ = u.RevealNext(g.ID)
+	if got := text(BuildView(g, domain.RoleDisplay, ""), p1.ID); got != "тыква" {
+		t.Fatalf("display sees %q after reveal", got)
+	}
+}

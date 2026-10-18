@@ -646,6 +646,61 @@ body > .bat-swarm { position: fixed; inset: 0; z-index: 60; pointer-events: none
 
 .hw-vampire { right: 4px; bottom: -6px; width: 196px; }
 
+/* ---------- Вопрос для всех: «пишет…» на карточках и лента ответов ---------- */
+/* Пузырёк в углу портрета: три прыгающие точки — ещё пишет; ✓ — отправил. */
+/* В правом нижнем углу портрета, над именем: углы сверху заняты счётом и пламенем. */
+.chat-mini {
+  position: absolute; right: 8px; bottom: 34px; z-index: 3;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-width: 44px; height: 30px; padding: 0 10px; border-radius: 15px 15px 4px 15px;
+  background: var(--cream); color: var(--paper-ink); font-weight: 700; font-size: 18px; line-height: 1;
+  box-shadow: 2px 2px 0 #000;
+  animation: chat-in .3s cubic-bezier(.3, 1.6, .5, 1) both;
+}
+.chat-mini.typing i { width: 8px; height: 8px; border-radius: 50%; background: var(--paper-ink); animation: chat-dot 1.1s ease-in-out infinite; }
+.chat-mini.typing i:nth-child(2) { animation-delay: .15s; }
+.chat-mini.typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes chat-dot { 0%, 60%, 100% { transform: none; opacity: .45; } 30% { transform: translateY(-5px); opacity: 1; } }
+@keyframes chat-in { from { transform: scale(.3); opacity: 0; } }
+.chat-mini.done { background: var(--mint); }
+.chat-mini.shown { background: var(--gold); }
+.chat-mini.ok { background: var(--green); color: var(--paper-ink); }
+.chat-mini.bad { background: var(--red); color: var(--on-red); }
+
+/* Лента ответов на табло: сообщения как в мессенджере. */
+.all-feed {
+  display: flex; flex-direction: column; gap: 12px; align-items: flex-start;
+  width: min(1100px, 92%); max-height: 100%; overflow-y: auto; padding: 6px 8px 10px; flex: 1; min-height: 0;
+  scrollbar-width: none;
+}
+.chat-msg { display: flex; align-items: flex-end; gap: 12px; max-width: 100%; text-align: left; transform-origin: 0 100%; }
+.chat-msg.pop { animation: chat-pop .55s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes chat-pop { 0% { transform: scale(.2) translateY(30px); opacity: 0; } 60% { opacity: 1; } 100% { transform: none; } }
+.chat-ava.pcard-avatar { width: clamp(48px, 5vw, 76px); height: auto; flex: 0 0 auto; font-size: 26px; box-shadow: 0 0 0 3px var(--cream), 0 0 0 5px #000; }
+.chat-body {
+  position: relative; padding: 10px 18px 12px; border-radius: 18px 18px 18px 4px;
+  background: #fbeff3; color: var(--paper-ink); box-shadow: 4px 4px 0 #000;
+}
+.chat-body::before { /* хвостик к аватарке */
+  content: ""; position: absolute; left: -9px; bottom: 6px; width: 14px; height: 14px; background: inherit;
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+.chat-name { font-family: var(--font-label); font-weight: 700; font-size: clamp(12px, 1.1vw, 17px); letter-spacing: .06em; text-transform: uppercase; color: var(--acc-deep, var(--red-deep)); }
+.chat-text { font-family: var(--font-display); font-size: clamp(22px, 2.6vw, 44px); line-height: 1.15; word-break: break-word; }
+.chat-empty { font-family: var(--font-body); font-size: .6em; color: #7a6a5a; }
+.chat-msg.current .chat-body { box-shadow: 4px 4px 0 #000, 0 0 0 3px var(--gold), 0 0 26px rgba(227, 179, 65, .6); animation: chat-glow 1.2s ease-in-out infinite alternate; }
+@keyframes chat-glow { to { box-shadow: 4px 4px 0 #000, 0 0 0 3px var(--gold), 0 0 40px rgba(227, 179, 65, .9); } }
+.chat-msg.ok .chat-body { background: #e4f7ec; box-shadow: 4px 4px 0 #000, 0 0 0 3px var(--green); }
+.chat-msg.bad .chat-body { background: #f6e0dc; box-shadow: 4px 4px 0 #000, 0 0 0 3px var(--red); }
+.chat-msg.bad .chat-text { text-decoration: line-through; text-decoration-color: rgba(200, 48, 42, .6); }
+.chat-verdict {
+  align-self: center; font-family: var(--font-label); font-weight: 700; font-size: clamp(16px, 1.6vw, 26px); text-transform: uppercase;
+  padding: 4px 12px; transform: rotate(-6deg); box-shadow: var(--shadow-hard-sm); white-space: nowrap;
+}
+.chat-verdict.ok { background: var(--green); color: var(--paper-ink); }
+.chat-verdict.bad { background: var(--red); color: var(--on-red); }
+.chat-msg.stamped .chat-verdict { animation: casino-stamp .45s cubic-bezier(.3, 1.6, .5, 1) both; }
+
 /* ---------- Итог торгов на табло: у кого самая большая ставка ---------- */
 body > .auction-reveal {
   position: fixed; inset: 0; z-index: 56; display: grid; place-items: center; pointer-events: none;
@@ -1000,6 +1055,8 @@ body > .sound-unlock[hidden] { display: none; }
   .pcard-name { font-size: 13px; margin: 0 -4px; }
   .pcard-score { font-size: 15px; }
   .streak-card { font-size: 17px; top: 6px; right: 6px; }
+  .chat-mini { right: 4px; bottom: 26px; min-width: 32px; height: 22px; font-size: 14px; padding: 0 6px; }
+  .chat-mini.typing i { width: 5px; height: 5px; }
   .streak-card.blaze { font-size: 20px; }
   .board-panel { padding: 12px 10px 12px 22px; }
   .board { gap: 3px; }

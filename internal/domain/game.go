@@ -46,6 +46,10 @@ const (
 	// «дальше» — следующая (назад нельзя), последнюю забирает обязательно.
 	// Очки начисляются, когда ведущий закрывает крутку.
 	StatePull GameState = "pull"
+	// StateAllWriting — вопрос для всех: игроки пишут ответы на телефонах.
+	StateAllWriting GameState = "all_writing"
+	// StateAllReveal — ведущий по очереди открывает ответы на табло и судит.
+	StateAllReveal GameState = "all_reveal"
 )
 
 type Role string
@@ -140,6 +144,27 @@ type Game struct {
 	Casino *Casino
 	// Pull — карточки текущего вопроса-«крутки» (nil вне крутки).
 	Pull *Pull
+	// All — ответы на текущий вопрос для всех (nil вне такого вопроса).
+	All *AllRound
+}
+
+// AllAnswerMaxLen — максимальная длина письменного ответа в символах.
+const AllAnswerMaxLen = 80
+
+// AllRound — вопрос для всех: кто участвует (порядок открытия ответов),
+// их ответы и сколько ответов уже открыто на табло.
+type AllRound struct {
+	Order    []string
+	Answers  map[string]*AllAnswer
+	Revealed int // открыто первых Revealed ответов из Order
+}
+
+// AllAnswer — письменный ответ игрока и решение ведущего по нему.
+type AllAnswer struct {
+	Text      string
+	Submitted bool
+	Judged    bool
+	Correct   bool
 }
 
 const (

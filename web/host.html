@@ -213,7 +213,8 @@
       const key = questionKey(g);
       const caption = g.state === "bidding" ? "торги" : g.state === "secret_picking" ? "секрет — выберите получателя"
         : g.state === "casino_offer" ? "казино — игрок решает" : g.state === "casino" ? "казино"
-        : g.state === "pull_offer" ? "крутка — игрок решает" : g.state === "pull" ? "крутка" : "вопрос открыт";
+        : g.state === "pull_offer" ? "крутка — игрок решает" : g.state === "pull" ? "крутка"
+        : g.state === "all_writing" ? "вопрос для всех — пишут ответы" : g.state === "all_reveal" ? "вопрос для всех — ответы" : "вопрос открыт";
       if (key !== shownKey) {
         shownKey = key;
         const scenes = g.current.scenes && g.current.scenes.length ? readingScenesHtml(g.current.scenes) : "";
@@ -237,8 +238,9 @@
       if (g.auction && g.state === "answering") html += auctionResultHtml(g);
       if (g.casino) html += casinoStatusHtml(g);
       if (g.pull) html += pullStatusHtml(g);
+      if (g.all) html += allStatusHtml(g);
       if (g.current.answer) html += `<div class="answer"><span class="kicker">Ответ</span>${escapeHtml(g.current.answer)}</div>`;
-      if (g.state === "answering") {
+      if (g.state === "answering" && !g.all) {
         html += `<div class="judge">
           <button class="ok" onclick="ws.judge(true)">Верно</button>
           <button onclick="ws.judge(false)">Неверно</button>
@@ -264,6 +266,31 @@
         : c.done ? `Не повезло: ${name} теряет ${c.loss}` : `${name} крутит: попыток осталось ${c.maxSpins - c.spins.length}`;
       return `<div class="casino-status"><p>${outcome}</p>${spins ? `<ol>${spins}</ol>` : ""}
         ${c.done ? `<div class="judge"><button class="ok" onclick="ws.casinoClose()">Закрыть казино</button></div>` : ""}</div>`;
+    }
+
+    // Вопрос для всех: ведущий видит ответы сразу; открывает их на табло по
+    // одному и оценивает каждый.
+    function allStatusHtml(g) {
+      const all = g.all;
+      const name = (id) => { const p = g.players.find(x => x.id === id); return p ? escapeHtml(p.name) : "Игрок"; };
+      const rows = all.answers.map((a, i) => {
+        const text = a.submitted ? `«${escapeHtml(a.text)}»` : g.state === "all_writing" ? "пишет…" : "не ответил";
+        const mark = a.judged ? (a.correct ? " ✓" : " ✗") : a.shown ? " — на табло" : "";
+        return `<li>${name(a.playerId)}: ${text}${mark}</li>`;
+      }).join("");
+      let buttons;
+      if (g.state === "all_writing") {
+        buttons = `<button class="ghost" onclick="ws.allStartReveal()">Открыть ответы сейчас</button>`;
+      } else {
+        const open = all.revealed > 0 ? all.answers[all.revealed - 1] : null;
+        const next = all.answers[all.revealed];
+        if (open && !open.judged) buttons = `<button class="ok" onclick="ws.allJudge(true)">Верно: ${name(open.playerId)}</button>
+          <button onclick="ws.allJudge(false)">Неверно</button>`;
+        else if (next) buttons = `<button onclick="ws.allRevealNext()">Показать ответ: ${name(next.playerId)}</button>`;
+        else buttons = `<button class="ok" onclick="ws.allClose()">Закрыть вопрос</button>`;
+      }
+      return `<div class="casino-status"><p>${g.state === "all_writing" ? "Игроки пишут ответы" : "Открываем ответы по очереди"} (верно — +${g.current.price})</p>
+        <ul>${rows}</ul><div class="judge">${buttons}</div></div>`;
     }
 
     // Крутка: кто листает, какие карточки открыты; ведущий может решить за

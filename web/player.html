@@ -42,6 +42,14 @@
   .wait-msg { display: none; margin-top: 26px; font-size: 18px; color: var(--paper-ink); text-transform: uppercase; letter-spacing: .08em; }
   .wait-msg.shown { display: block; }
   .casino-box { width: 100%; margin-top: 18px; }
+  .all-box { width: 100%; max-width: 440px; margin-top: 22px; display: flex; flex-direction: column; gap: 12px; }
+  .all-box:empty { display: none; }
+  .all-title { font-family: var(--font-label); text-transform: uppercase; letter-spacing: .08em; color: var(--pumpkin); }
+  .all-form { display: flex; flex-direction: column; gap: 10px; }
+  .all-form[hidden] { display: none; }
+  .all-form input, .all-form button { width: 100%; box-sizing: border-box; font-size: 20px; }
+  .all-sent { font-size: 20px; color: var(--cream); }
+  .all-wait { color: var(--paper-300); font-family: var(--font-label); text-transform: uppercase; letter-spacing: .08em; }
   .casino-box:empty { display: none; }
   /* Эмоции — внизу экрана, два ряда по пять. */
   /* Если реакций ведущего много, ряд прокручивается. */
@@ -81,6 +89,7 @@
     <div id="bidBox" class="bid-box"></div>
     <div id="casinoBox" class="casino-box"></div>
     <div id="pullBox" class="casino-box"></div>
+    <div id="allBox" class="all-box"></div>
     <div id="waitMsg" class="wait-msg"></div>
     <div id="emotes" class="emote-bar" role="group" aria-label="Эмоции"></div>
   </div>
@@ -189,7 +198,9 @@
       btn.classList.toggle("answering", g.answeringPlayerId === myId);
       const inCasino = g.state === "casino_offer" || g.state === "casino";
       const inPull = g.state === "pull_offer" || g.state === "pull";
-      btn.style.display = g.state === "bidding" || g.state === "secret_picking" || inCasino || inPull ? "none" : "";
+      const inAll = g.state === "all_writing" || g.state === "all_reveal";
+      btn.style.display = g.state === "bidding" || g.state === "secret_picking" || inCasino || inPull || inAll ? "none" : "";
+      updateAll(g, inAll);
       updateCasino(g, inCasino);
       updatePull(g, inPull);
 
@@ -212,6 +223,42 @@
         });
       }
       casino.update(g);
+    }
+
+    // ---------- Вопрос для всех: каждый пишет ответ с телефона ----------
+
+    // Блок строится один раз на вопрос — иначе каждое обновление игры
+    // стирало бы недописанный текст и сбивало клавиатуру.
+    let allKey = null, allEditing = false;
+    function updateAll(g, inAll) {
+      const box = document.getElementById("allBox");
+      const mine = inAll && g.all && g.all.answers.find(a => a.playerId === myId);
+      if (!mine) { allKey = null; box.innerHTML = ""; return; }
+      const key = questionKey(g);
+      if (allKey !== key) {
+        allKey = key; allEditing = false;
+        box.innerHTML = `<div class="all-title">Вопрос для всех — напиши свой ответ</div>
+          <form class="all-form" onsubmit="event.preventDefault(); sendAllAnswer();">
+            <input id="allInput" maxlength="${g.all.maxLen}" placeholder="Твой ответ" autocomplete="off" enterkeyhint="send">
+            <button type="submit">Отправить</button>
+          </form>
+          <div class="all-status"></div>`;
+      }
+      const form = box.querySelector(".all-form"), status = box.querySelector(".all-status");
+      const writing = g.state === "all_writing";
+      form.hidden = !writing || (mine.submitted && !allEditing);
+      if (writing && !mine.submitted) status.innerHTML = "";
+      else if (writing) status.innerHTML = `<div class="all-sent">Отправлено: «${escapeHtml(mine.text)}»</div>
+        ${allEditing ? "" : `<button class="ghost" onclick="allEditing = true; updateBuzz(); const i = document.getElementById('allInput'); i.value = lastGame.all.answers.find(a => a.playerId === myId).text; i.focus();">Изменить</button>`}
+        <div class="all-wait">Ждём остальных…</div>`;
+      else status.innerHTML = `<div class="all-sent">${mine.submitted ? `Твой ответ: «${escapeHtml(mine.text)}»` : "Ты не успел ответить"}</div>
+        <div class="all-wait">${mine.judged ? (mine.correct ? "✓ Верно!" : "✗ Мимо") : mine.shown ? "Ведущий решает…" : "Ведущий открывает ответы…"}</div>`;
+    }
+    function sendAllAnswer() {
+      const text = document.getElementById("allInput").value.trim();
+      if (!text) return;
+      allEditing = false;
+      ws.allAnswer(text);
     }
 
     // ---------- Крутка: карточки на телефоне, свайп — у того, кому она выпала ----------

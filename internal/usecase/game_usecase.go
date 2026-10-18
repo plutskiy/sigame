@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -87,6 +88,19 @@ type GameUseCase interface {
 	// ClosePull — ведущий закрывает крутку: номинал забранной карточки
 	// начисляется игроку, вопрос уходит с табло.
 	ClosePull(gameID string) (*domain.Game, error)
+	// SubmitAnswer — письменный ответ игрока на вопрос для всех (можно
+	// поправить, пока ответы не начали открывать). Когда ответили все — сразу
+	// переход к открытию ответов.
+	SubmitAnswer(gameID, playerID, text string) (*domain.Game, error)
+	// StartReveal — ведущий переходит к открытию ответов, не дожидаясь всех.
+	StartReveal(gameID string) (*domain.Game, error)
+	// RevealNext — ведущий открывает на табло следующий ответ (предыдущий
+	// должен быть уже оценён).
+	RevealNext(gameID string) (*domain.Game, error)
+	// JudgeAnswer — ведущий оценивает открытый ответ: верно — +номинал.
+	JudgeAnswer(gameID string, correct bool) (*domain.Game, error)
+	// CloseAll — ведущий закрывает вопрос для всех, когда все ответы оценены.
+	CloseAll(gameID string) (*domain.Game, error)
 	// IsHostSession сообщает, ведущий ли это браузер (ведёт хотя бы одну игру).
 	IsHostSession(sessionID string) bool
 	// Read вызывает fn с игрой под тем же мьютексом, под которым её меняют
@@ -226,6 +240,10 @@ func (u *gameUseCase) Disconnect(gameID, playerID string) (*domain.Game, error) 
 	// вскрываем ставки.
 	if g.State == domain.StateBidding && biddingDone(g, g.Question(*g.Current).Price) {
 		u.resolveBidding(g, *g.Current)
+	}
+	// Так же не ждём отключившегося в вопросе для всех.
+	if g.State == domain.StateAllWriting && allSubmitted(g) {
+		g.State = domain.StateAllReveal
 	}
 	return g, nil
 }
@@ -497,6 +515,127 @@ func (u *gameUseCase) ClosePull(gameID string) (*domain.Game, error) {
 	return g, nil
 }
 
+func (u *gameUseCase) allLocked(gameID string, state domain.GameState) (*domain.Game, error) {
+	g, err := u.findByIDLocked(gameID)
+	if err != nil {
+		return nil, err
+	}
+	if g.State != state || g.All == nil {
+		return nil, fmt.Errorf("game %s is not in %s", gameID, state)
+	}
+	return g, nil
+}
+
+func (u *gameUseCase) SubmitAnswer(gameID, playerID, text string) (*domain.Game, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	g, err := u.allLocked(gameID, domain.StateAllWriting)
+	if err != nil {
+		return nil, err
+	}
+	a := g.All.Answers[playerID]
+	if a == nil {
+		return nil, errors.New("ты не участвуешь в этом вопросе")
+	}
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return nil, errors.New("напиши ответ")
+	}
+	if utf8.RuneCountInString(text) > domain.AllAnswerMaxLen {
+		text = string([]rune(text)[:domain.AllAnswerMaxLen])
+	}
+	a.Text, a.Submitted = text, true
+	if allSubmitted(g) {
+		g.State = domain.StateAllReveal
+	}
+	return g, nil
+}
+
+// allSubmitted — ответили все участники, кто на связи (отключившихся не ждём).
+func allSubmitted(g *domain.Game) bool {
+	for _, id := range g.All.Order {
+		if !g.All.Answers[id].Submitted && g.Players[id].Connected {
+			return false
+		}
+	}
+	return true
+}
+
+func (u *gameUseCase) StartReveal(gameID string) (*domain.Game, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	g, err := u.allLocked(gameID, domain.StateAllWriting)
+	if err != nil {
+		return nil, err
+	}
+	g.State = domain.StateAllReveal
+	return g, nil
+}
+
+func (u *gameUseCase) RevealNext(gameID string) (*domain.Game, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	g, err := u.allLocked(gameID, domain.StateAllReveal)
+	if err != nil {
+		return nil, err
+	}
+	all := g.All
+	if all.Revealed >= len(all.Order) {
+		return nil, errors.New("все ответы уже открыты")
+	}
+	if all.Revealed > 0 && !all.Answers[all.Order[all.Revealed-1]].Judged {
+		return nil, errors.New("сначала оцени открытый ответ")
+	}
+	all.Revealed++
+	return g, nil
+}
+
+func (u *gameUseCase) JudgeAnswer(gameID string, correct bool) (*domain.Game, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	g, err := u.allLocked(gameID, domain.StateAllReveal)
+	if err != nil {
+		return nil, err
+	}
+	all := g.All
+	if all.Revealed == 0 {
+		return nil, errors.New("сначала открой ответ")
+	}
+	id := all.Order[all.Revealed-1]
+	a := all.Answers[id]
+	if a.Judged {
+		return nil, errors.New("этот ответ уже оценён")
+	}
+	a.Judged, a.Correct = true, correct
+	if correct {
+		if p := g.Players[id]; p != nil {
+			p.Score += g.Question(*g.Current).Price
+		}
+	}
+	return g, nil
+}
+
+func (u *gameUseCase) CloseAll(gameID string) (*domain.Game, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	g, err := u.allLocked(gameID, domain.StateAllReveal)
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range g.All.Order {
+		if !g.All.Answers[id].Judged {
+			return nil, errors.New("ещё не все ответы оценены")
+		}
+	}
+	u.closeQuestion(g, *g.Current)
+	return g, nil
+}
+
 func (u *gameUseCase) IsHostSession(sessionID string) bool {
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -626,6 +765,21 @@ func (u *gameUseCase) SelectQuestion(gameID string, ref domain.QuestionRef) (*do
 		}
 		g.Pull = &domain.Pull{PlayerID: g.CurrentPickerID}
 		g.State = domain.StatePullOffer
+	case pack.QuestionAll:
+		// Отвечают все, кто сейчас в игре, — в том же порядке, что карточки на табло.
+		all := &domain.AllRound{Answers: make(map[string]*domain.AllAnswer)}
+		for id, p := range g.Players {
+			if id != g.HostID && p.Connected {
+				all.Order = append(all.Order, id)
+				all.Answers[id] = &domain.AllAnswer{}
+			}
+		}
+		sort.Slice(all.Order, func(i, j int) bool {
+			a, b := g.Players[all.Order[i]], g.Players[all.Order[j]]
+			return a.Name < b.Name || (a.Name == b.Name && a.ID < b.ID)
+		})
+		g.All = all
+		g.State = domain.StateAllWriting
 	default:
 		g.State = domain.StateQuestionShown
 	}
@@ -871,6 +1025,7 @@ func (u *gameUseCase) closeQuestion(g *domain.Game, ref domain.QuestionRef) {
 	g.Auction = nil
 	g.Casino = nil
 	g.Pull = nil
+	g.All = nil
 	g.Current = nil
 	g.AnsweringPlayerID = ""
 	g.LockedOut = make(map[string]bool)
