@@ -31,6 +31,8 @@ type GameView struct {
 	CurrentPickerID string `json:"currentPickerId,omitempty"`
 	// Bidding — статус аукциона, заполняется только пока State == "bidding".
 	Bidding *BiddingView `json:"bidding,omitempty"`
+	// Auction — итог торгов по текущему вопросу (после вскрытия ставок).
+	Auction *AuctionView `json:"auction,omitempty"`
 	// Casino — партия в автомат, пока идёт вопрос-казино.
 	Casino *CasinoView `json:"casino,omitempty"`
 	// Pull — карточки вопроса-«крутки», пока он идёт.
@@ -69,15 +71,32 @@ type CasinoView struct {
 // BiddingView — статус текущего аукциона для всех клиентов.
 type BiddingView struct {
 	MinBid  int          `json:"minBid"`
-	MaxBid  int          `json:"maxBid"`
 	Bidders []BidderView `json:"bidders"`
 }
 
+// BidderView — участник торгов. Ставки вслепую: сумму видит только сам
+// игрок и ведущий, остальным — лишь что ставка сделана (Bid).
 type BidderView struct {
 	PlayerID string `json:"playerId"`
-	Amount   int    `json:"amount"`
+	Amount   int    `json:"amount,omitempty"`
+	Bid      bool   `json:"bid"`
 	Passed   bool   `json:"passed"`
 	Eligible bool   `json:"eligible"`
+}
+
+// AuctionView — вскрытые ставки: кто поставил больше всех и сколько,
+// и ставки всех участников. Есть, пока идёт ответ на вопрос-аукцион.
+type AuctionView struct {
+	WinnerID string           `json:"winnerId"`
+	Amount   int              `json:"amount"`
+	NoBids   bool             `json:"noBids"`
+	Bids     []AuctionBidView `json:"bids"`
+}
+
+type AuctionBidView struct {
+	PlayerID string `json:"playerId"`
+	Amount   int    `json:"amount,omitempty"`
+	Passed   bool   `json:"passed"`
 }
 
 type RoundView struct {
@@ -147,7 +166,10 @@ func BuildView(g *domain.Game, role domain.Role, playerID string) GameView {
 	}
 
 	if g.State == domain.StateBidding {
-		v.Bidding = buildBiddingView(g)
+		v.Bidding = buildBiddingView(g, role, playerID)
+	}
+	if g.Auction != nil && g.Current != nil {
+		v.Auction = buildAuctionView(g)
 	}
 	if g.Casino != nil && g.Current != nil {
 		v.Casino = buildCasinoView(g)
@@ -263,28 +285,46 @@ func buildCasinoView(g *domain.Game) *CasinoView {
 	return cv
 }
 
-// buildBiddingView собирает статус аукциона для всех допущенных игроков
-// (кроме ведущего). Eligible — у кого очков хватает на номинал вопроса.
-func buildBiddingView(g *domain.Game) *BiddingView {
+// buildBiddingView собирает статус торгов для всех игроков (кроме ведущего).
+// Eligible — у кого очков хватает на номинал. Суммы ставок — только ведущему
+// и самому игроку: торги вслепую.
+func buildBiddingView(g *domain.Game, role domain.Role, viewerID string) *BiddingView {
 	q := g.Question(*g.Current)
-	bv := &BiddingView{MinBid: q.Price, MaxBid: 0}
+	bv := &BiddingView{MinBid: q.Price}
 	for id, p := range g.Players {
 		if id == g.HostID {
 			continue
 		}
-		amount := g.Bids[id]
-		if amount > bv.MaxBid {
-			bv.MaxBid = amount
+		amount, bid := g.Bids[id]
+		b := BidderView{PlayerID: id, Bid: bid, Passed: g.PassedBidders[id], Eligible: p.Score >= q.Price}
+		if bid && (role == domain.RoleHost || id == viewerID) {
+			b.Amount = amount
 		}
-		bv.Bidders = append(bv.Bidders, BidderView{
-			PlayerID: id,
-			Amount:   amount,
-			Passed:   g.PassedBidders[id],
-			Eligible: p.Score >= q.Price,
-		})
+		bv.Bidders = append(bv.Bidders, b)
 	}
 	sort.Slice(bv.Bidders, func(i, j int) bool { return bv.Bidders[i].PlayerID < bv.Bidders[j].PlayerID })
 	return bv
+}
+
+func buildAuctionView(g *domain.Game) *AuctionView {
+	a := g.Auction
+	av := &AuctionView{WinnerID: a.WinnerID, Amount: a.Amount, NoBids: a.NoBids, Bids: []AuctionBidView{}}
+	for id, amount := range a.Bids {
+		av.Bids = append(av.Bids, AuctionBidView{PlayerID: id, Amount: amount})
+	}
+	for id, passed := range a.Passed {
+		if passed {
+			av.Bids = append(av.Bids, AuctionBidView{PlayerID: id, Passed: true})
+		}
+	}
+	// Сначала самые крупные ставки, пасы в конце.
+	sort.Slice(av.Bids, func(i, j int) bool {
+		if av.Bids[i].Amount != av.Bids[j].Amount {
+			return av.Bids[i].Amount > av.Bids[j].Amount
+		}
+		return av.Bids[i].PlayerID < av.Bids[j].PlayerID
+	})
+	return av
 }
 
 // resolveSceneURLs превращает пути к медиа, относительные к каталогу пака

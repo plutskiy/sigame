@@ -234,6 +234,7 @@
       if (g.state === "secret_picking") {
         html += secretPickerHtml(g);
       }
+      if (g.auction && g.state === "answering") html += auctionResultHtml(g);
       if (g.casino) html += casinoStatusHtml(g);
       if (g.pull) html += pullStatusHtml(g);
       if (g.current.answer) html += `<div class="answer"><span class="kicker">Ответ</span>${escapeHtml(g.current.answer)}</div>`;
@@ -295,13 +296,24 @@
       const rows = b.bidders.map(x => {
         const p = g.players.find(y => y.id === x.playerId);
         const name = p ? escapeHtml(p.name) : x.playerId;
-        const status = !x.eligible ? "не хватает очков" : x.passed ? "пас" : x.amount ? `${x.amount}` : "думает…";
+        const status = !x.eligible ? "не хватает очков" : x.passed ? "пас" : x.bid ? `ставка ${x.amount}`
+          : p && !p.connected ? "не в сети" : "думает…";
         return `<li>${name}: ${status}</li>`;
       }).join("");
       return `<div class="bidding-status">
-        <div>Номинал: ${b.minBid}${b.maxBid ? `, текущий максимум: ${b.maxBid}` : ""}</div>
+        <div>Ставки вслепую, по одной на игрока. Номинал: ${b.minBid}</div>
         <ul>${rows}</ul>
+        <div class="judge"><button class="ghost" onclick="ws.closeBidding()">Вскрыть ставки сейчас</button></div>
       </div>`;
+    }
+
+    // Итог торгов для ведущего: кто отвечает и за сколько.
+    function auctionResultHtml(g) {
+      const a = g.auction;
+      const name = (id) => { const p = g.players.find(x => x.id === id); return p ? escapeHtml(p.name) : "Игрок"; };
+      const list = a.bids.map(b => `${name(b.playerId)}: ${b.passed ? "пас" : b.amount}`).join(", ");
+      return `<div class="bidding-status"><div>${a.noBids ? `Никто не поставил — отвечает ${name(a.winnerId)} за ${a.amount}`
+        : `Самая большая ставка: ${name(a.winnerId)} — ${a.amount}`}</div>${list ? `<div class="caption">${list}</div>` : ""}</div>`;
     }
 
     // Кнопки «отдать вопрос» — все игроки, кроме того, чья была очередь выбирать.

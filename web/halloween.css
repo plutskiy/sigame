@@ -646,6 +646,33 @@ body > .bat-swarm { position: fixed; inset: 0; z-index: 60; pointer-events: none
 
 .hw-vampire { right: 4px; bottom: -6px; width: 196px; }
 
+/* ---------- Итог торгов на табло: у кого самая большая ставка ---------- */
+body > .auction-reveal {
+  position: fixed; inset: 0; z-index: 56; display: grid; place-items: center; pointer-events: none;
+  background: radial-gradient(circle, rgba(6, 8, 12, .55), rgba(6, 8, 12, .85));
+  animation: auction-in .35s ease-out both;
+}
+body > .auction-reveal.out { animation: auction-out .5s ease-in both; }
+@keyframes auction-in { from { opacity: 0; } }
+@keyframes auction-out { to { opacity: 0; } }
+.auction-card {
+  min-width: min(560px, 86vw); max-width: 90vw; padding: 26px 40px 30px; text-align: center; color: var(--cream);
+  background: radial-gradient(ellipse at 50% 0, color-mix(in srgb, var(--acc) 35%, transparent), transparent 70%), var(--halftone), var(--night-800);
+  border: 3px solid var(--gold); outline: 1px solid var(--gold); outline-offset: -9px; box-shadow: var(--shadow-hard), 0 0 50px rgba(227, 179, 65, .25);
+  animation: casino-stamp .5s cubic-bezier(.3, 1.6, .5, 1) both;
+}
+.auction-card .kicker { color: var(--pumpkin); }
+.auction-head { font-family: var(--font-label); font-size: clamp(18px, 2.4vw, 32px); text-transform: uppercase; letter-spacing: .08em; margin-top: 6px; }
+.auction-winner { font-family: var(--font-display); font-size: clamp(44px, 7vw, 110px); line-height: 1.05; color: var(--acc); text-shadow: 4px 4px 0 #000; margin: 8px 0 14px; }
+.auction-winner .plate { font-size: .6em; vertical-align: middle; }
+.auction-bids { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: clamp(16px, 1.8vw, 26px); }
+.auction-bids li { display: flex; justify-content: space-between; gap: 30px; padding: 4px 12px; animation: auction-row .4s ease-out both; }
+.auction-bids li:nth-child(2) { animation-delay: .35s; } .auction-bids li:nth-child(3) { animation-delay: .5s; }
+.auction-bids li:nth-child(4) { animation-delay: .65s; } .auction-bids li:nth-child(n+5) { animation-delay: .8s; }
+.auction-bids li.win { background: color-mix(in srgb, var(--gold) 22%, transparent); box-shadow: inset 0 0 0 2px var(--gold); }
+.auction-bids li.pass { opacity: .55; }
+@keyframes auction-row { from { opacity: 0; transform: translateY(8px); } }
+
 /* ---------- Выбран вопрос (showPickedQuestion): клетка загорается на секунду ---------- */
 /* Табло, по которому уже кликнули, не реагирует до ответа сервера. */
 .board.busy, .board.picking { pointer-events: none; }

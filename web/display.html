@@ -86,6 +86,7 @@
     function onState(g) {
       document.getElementById("err").textContent = "";
       renderStage(g);
+      renderAuction(g);
       renderSplash(g);
       document.getElementById("players").innerHTML = playersHtml(g);
     }
@@ -199,7 +200,7 @@
         if (key !== shownKey || (revealed && revealedKey !== key)) {
           shownKey = key;
           if (revealed) revealedKey = key;
-          const body = g.state === "bidding" ? `<div class="scene scene-text">Торги! Кто ответит?</div>`
+          const body = g.state === "bidding" ? `<div class="scene scene-text">Торги вслепую! У каждого — одна ставка</div>`
             : g.state === "secret_picking" ? `<div class="scene scene-text">Секрет! Ведущий выбирает получателя…</div>`
             : readingScenesHtml(g.current.scenes);
           el.innerHTML = `<div class="question">
@@ -217,6 +218,39 @@
       el.innerHTML = g.round ? boardHtml(g, false) : lobbyHtml(g);
     }
 
+    // Ставки вскрыты — на несколько секунд крупно: у кого самая большая
+    // ставка и все ставки. Чтение вопроса под этим сообщением ждёт.
+    let auctionFor = null, auctionInit = false;
+    const AUCTION_MS = 4500;
+    function renderAuction(g) {
+      const a = g.auction;
+      const key = a && g.current ? questionKey(g) : null;
+      const first = !auctionInit;
+      auctionInit = true;
+      if (!key || auctionFor === key) { auctionFor = key; return; }
+      auctionFor = key;
+      if (first) return; // табло открыли уже после вскрытия — не показываем заново
+      const name = (id) => { const p = g.players.find(x => x.id === id); return p ? escapeHtml(p.name) : "Игрок"; };
+      const winner = g.players.find(x => x.id === a.winnerId);
+      const rows = a.bids.map(b => `<li class="${b.playerId === a.winnerId ? "win" : ""}${b.passed ? " pass" : ""}">
+        <span>${name(b.playerId)}</span><span class="plate">${b.passed ? "пас" : b.amount}</span></li>`).join("");
+      const el = document.createElement("div");
+      el.className = `auction-reveal acc-${winner ? playerColor(winner) : 0}`;
+      el.setAttribute("role", "status");
+      el.innerHTML = `<div class="auction-card">
+        <div class="kicker">${a.noBids ? "Никто не поставил" : "Ставки вскрыты"}</div>
+        <div class="auction-head">${a.noBids ? "Отвечает" : "Самая большая ставка"}</div>
+        <div class="auction-winner">${name(a.winnerId)} <span class="plate">${a.amount}</span></div>
+        ${rows ? `<ul class="auction-bids">${rows}</ul>` : ""}
+      </div>`;
+      document.body.append(el);
+      const stage = document.getElementById("stage");
+      stage.classList.add("held");
+      if (window.noirSound) noirSound.play("pick");
+      setTimeout(() => { el.classList.add("out"); stage.classList.remove("held"); }, AUCTION_MS);
+      setTimeout(() => el.remove(), AUCTION_MS + 500);
+    }
+
     // Плашка «Отвечает…» поверх вопроса, пока игрок отвечает.
     function renderSplash(g) {
       const arena = document.getElementById("arena");
@@ -231,7 +265,7 @@
         : `<img class="monster" src="${noirMonster(playerColor(p))}" alt="">`;
       el.innerHTML = `<div class="splash acc-${playerColor(p)}" role="status">
         <div class="splash-left">
-          <div class="kicker">Отвечает…</div>
+          <div class="kicker">${g.auction && g.auction.winnerId === p.id ? `Отвечает за ставку ${g.auction.amount}…` : "Отвечает…"}</div>
           <h1 class="splash-name">${escapeHtml(p.name)}</h1>
           ${p.streak >= STREAK_MIN ? `<div class="splash-streak">${streakHtml(p, "splash")}<span class="kicker">подряд — в ударе!</span></div>` : ""}
           ${noirEmblems(null, [playerColor(p)])}

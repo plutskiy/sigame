@@ -40,6 +40,7 @@ function connectGame({ onState, onError, onOpen }) {
     judge: (correct) => send({ type: "judge", correct }),
     bid: (amount) => send({ type: "bid", amount }),
     passBid: () => send({ type: "pass_bid" }),
+    closeBidding: () => send({ type: "close_bidding" }),
     assignSecret: (playerId) => send({ type: "assign_secret", playerId }),
     emote: (emote) => send({ type: "emote", emote }),
     casinoAccept: () => send({ type: "casino_accept" }),
@@ -174,13 +175,21 @@ function playersHtml(g) {
     if (p.id === g.currentPickerId) cls += " picking";
     if (p.lockedOut) cls += " locked";
     if (!p.connected) cls += " offline";
+    // Торги вслепую: пока идут — только «ставка ✓»/«пас» (сумму видят
+    // сам игрок и ведущий), после вскрытия — суммы всех.
     let bid = "";
     if (g.bidding) {
       const b = g.bidding.bidders.find(x => x.playerId === p.id);
       if (b) {
-        cls += b.passed ? " bid-passed" : b.amount ? " bid-active" : "";
+        cls += b.passed ? " bid-passed" : b.bid ? " bid-active" : "";
         bid = b.passed ? `<div class="pcard-bid pass">пас</div>`
-          : b.amount ? `<div class="pcard-bid">${b.amount}</div>` : "";
+          : b.bid ? `<div class="pcard-bid">${b.amount ? b.amount : "ставка ✓"}</div>` : "";
+      }
+    } else if (g.auction) {
+      const b = g.auction.bids.find(x => x.playerId === p.id);
+      if (b) {
+        cls += b.passed ? " bid-passed" : p.id === g.auction.winnerId ? " bid-active" : "";
+        bid = b.passed ? `<div class="pcard-bid pass">пас</div>` : `<div class="pcard-bid">${b.amount}</div>`;
       }
     }
     return `<div class="${cls}">

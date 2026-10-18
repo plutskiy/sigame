@@ -178,6 +178,17 @@ func (h *Handler) handle(c *Client, msgType string, raw []byte) error {
 		h.hub.Broadcast(g)
 		return nil
 
+	case "close_bidding":
+		if c.role != domain.RoleHost {
+			return errors.New("закрыть торги может только ведущий")
+		}
+		g, err := h.hub.games.CloseBidding(c.gameID)
+		if err != nil {
+			return err
+		}
+		h.hub.Broadcast(g)
+		return nil
+
 	case "pass_bid":
 		g, err := h.hub.games.PassBid(c.gameID, c.playerID)
 		if err != nil {

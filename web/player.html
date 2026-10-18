@@ -38,6 +38,7 @@
   .bid-box input[type="range"] { width: 100%; }
   .bid-box .bid-buttons { display: flex; gap: 10px; }
   .bid-box .bid-buttons button { flex: 1; }
+  .bid-box .bid-note { font-size: 15px; color: var(--paper-300); text-align: center; }
   .wait-msg { display: none; margin-top: 26px; font-size: 18px; color: var(--paper-ink); text-transform: uppercase; letter-spacing: .08em; }
   .wait-msg.shown { display: block; }
   .casino-box { width: 100%; margin-top: 18px; }
@@ -239,24 +240,23 @@
       const canAct = bidding && mine && mine.eligible && !mine.passed;
       box.classList.toggle("shown", !!canAct);
       if (!canAct) { box.innerHTML = ""; return; }
-
-      const min = Math.max(g.bidding.minBid, g.bidding.maxBid + 1);
-      const max = me.score;
-      // Если нечем перебить текущий максимум, остаётся только пасовать.
-      if (min > max) {
-        box.innerHTML = `<div class="bid-amount">Больше ставить нечем</div>
-          <div class="bid-buttons"><button onclick="ws.passBid()">Пас</button></div>`;
+      // Ставка сделана — одна на игрока, вслепую: ждём остальных.
+      if (mine.bid) {
+        box.innerHTML = `<div class="bid-amount">Твоя ставка: ${mine.amount}</div>
+          <div class="bid-note">Ставки вслепую — ждём остальных…</div>`;
         return;
       }
+      const min = g.bidding.minBid, max = me.score;
       const current = Math.min(Math.max(bidAmount || min, min), max);
-      const leading = mine.amount > 0 && mine.amount === g.bidding.maxBid;
       box.innerHTML = `
+        <div class="bid-note">Одна ставка вслепую: у кого больше — тот отвечает и рискует ею</div>
         <div class="bid-amount">${current}</div>
-        <input type="range" min="${min}" max="${max}" step="1" value="${current}"
-          oninput="bidAmount = Number(this.value); document.querySelector('.bid-box .bid-amount').textContent = this.value;">
+        <input type="range" min="${min}" max="${max}" step="${min >= 100 ? 50 : 10}" value="${current}"
+          oninput="bidAmount = Number(this.value); document.querySelector('.bid-box .bid-amount').textContent = this.value;
+            document.getElementById('bidGo').textContent = 'Поставить ' + this.value;">
         <div class="bid-buttons">
-          <button onclick="ws.bid(bidAmount || ${min})">Ставка</button>
-          <button onclick="ws.passBid()">${leading ? "Готово, не поднимаю" : "Пас"}</button>
+          <button id="bidGo" onclick="ws.bid(Math.min(Math.max(bidAmount || ${min}, ${min}), ${max}))">Поставить ${current}</button>
+          <button class="ghost" onclick="ws.passBid()">Пас</button>
         </div>`;
     }
 
@@ -270,7 +270,7 @@
       } else if (g.state === "bidding" && g.bidding) {
         const mine = g.bidding.bidders.find(x => x.playerId === myId);
         if (!mine || !mine.eligible) text = "Не хватает очков на этот вопрос — ждём итог торгов…";
-        else if (mine.passed) text = "Вы пасанули — ждём остальных…";
+        else if (mine.passed) text = "Ты пасанул — ждём остальных…";
       }
       el.classList.toggle("shown", !!text);
       el.textContent = text;

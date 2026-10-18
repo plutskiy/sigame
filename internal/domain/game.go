@@ -27,8 +27,8 @@ const (
 	StateAnswering     GameState = "answering"
 	StateFinished      GameState = "finished"
 
-	// StateBidding — открыт вопрос-аукцион: игроки, у кого хватает очков на
-	// номинал, по очереди поднимают ставку или пасуют.
+	// StateBidding — открыт вопрос-аукцион: каждый игрок, у кого хватает
+	// очков на номинал, один раз делает ставку вслепую или пасует.
 	StateBidding GameState = "bidding"
 	// StateSecretPicking — открыт вопрос-секрет: ведущий выбирает, кому из
 	// игроков (кроме выбравшего вопрос) его отдать.
@@ -122,9 +122,14 @@ type Game struct {
 	// или вопроса-секрета (самому себе секрет отдать нельзя).
 	CurrentPickerID string
 
-	// Bids — ставки текущего аукциона: playerID -> сумма ставки (0, если
-	// игрок пока не ставил). Актуальны только пока State == StateBidding.
+	// Bids — ставки текущего аукциона: playerID -> сумма ставки. Каждый
+	// ставит один раз, вслепую; актуальны только пока State == StateBidding.
 	Bids map[string]int
+	// BidOrder — в каком порядке сделаны ставки (при равных побеждает ранняя).
+	BidOrder []string
+	// Auction — итог последнего аукциона по текущему вопросу (кто поставил
+	// больше всех и все ставки) — показывается на табло, пока идёт ответ.
+	Auction *Auction
 	// PassedBidders — кто безвозвратно спасовал в текущем аукционе.
 	PassedBidders map[string]bool
 	// WinningBid — ставка, за которую отвечает победитель аукциона; это сумма
@@ -177,6 +182,16 @@ const (
 	// доиграть анимацию барабанов.
 	CasinoSpinGap = 2500 * time.Millisecond
 )
+
+// Auction — вскрытые ставки аукциона.
+type Auction struct {
+	WinnerID string
+	Amount   int
+	// NoBids — никто не поставил: отвечает выбравший вопрос за номинал.
+	NoBids bool
+	Bids   map[string]int
+	Passed map[string]bool
+}
 
 // Casino — партия в автомат.
 type Casino struct {
