@@ -51,6 +51,9 @@ type GameUseCase interface {
 	// возвращает изменённые игры, чтобы разослать им новое состояние.
 	SetAvatar(sessionID, avatarURL string) []*domain.Game
 	StartGame(gameID string) (*domain.Game, error)
+	// SetScore — ведущий вручную выставляет игроку счёт (исправить ошибку
+	// судейства, штраф, бонус).
+	SetScore(gameID, playerID string, score int) (*domain.Game, error)
 	// SetPaused ставит игру на паузу или снимает её (только после старта).
 	SetPaused(gameID string, paused bool) (*domain.Game, error)
 	SelectQuestion(gameID string, ref domain.QuestionRef) (*domain.Game, error)
@@ -671,6 +674,28 @@ func normalizeName(name string) string {
 		name = string([]rune(name)[:MaxNameLength])
 	}
 	return name
+}
+
+// ScoreLimit — допустимый по модулю счёт при ручной правке.
+const ScoreLimit = 1_000_000
+
+func (u *gameUseCase) SetScore(gameID, playerID string, score int) (*domain.Game, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	g, err := u.findByIDLocked(gameID)
+	if err != nil {
+		return nil, err
+	}
+	p := g.Players[playerID]
+	if p == nil || playerID == g.HostID {
+		return nil, fmt.Errorf("unknown player %s", playerID)
+	}
+	if score > ScoreLimit || score < -ScoreLimit {
+		return nil, fmt.Errorf("счёт должен быть от %d до %d", -ScoreLimit, ScoreLimit)
+	}
+	p.Score = score
+	return g, nil
 }
 
 func (u *gameUseCase) SetPaused(gameID string, paused bool) (*domain.Game, error) {

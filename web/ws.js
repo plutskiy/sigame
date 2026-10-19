@@ -39,6 +39,7 @@ function connectGame({ onState, onError, onOpen }) {
     buzz: () => send({ type: "buzz" }),
     judge: (correct) => send({ type: "judge", correct }),
     pause: (paused) => send({ type: "pause", paused }),
+    setScore: (playerId, score) => send({ type: "set_score", playerId, score }),
     bid: (amount) => send({ type: "bid", amount }),
     passBid: () => send({ type: "pass_bid" }),
     closeBidding: () => send({ type: "close_bidding" }),

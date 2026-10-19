@@ -56,6 +56,12 @@
   .reactions-admin summary { cursor: pointer; font-size: 18px; }
   .reactions-admin summary .kicker { color: var(--paper-ink); margin-right: 8px; }
   .reactions-admin .caption { margin: 10px 0; color: var(--paper-ink); }
+  body:not(.started) .scores-wrap { display: none; }
+  .score-rows { display: grid; gap: 8px; margin-top: 6px; }
+  .score-row { display: grid; grid-template-columns: 1fr auto 120px auto; gap: 8px; align-items: center; }
+  .score-row .name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .score-row input { width: 100%; text-align: center; font-size: 18px; }
+  .score-row button { padding: 6px 12px; min-width: 64px; }
   .reactions-err:empty { display: none; }
   .reactions-err { margin-top: 10px; color: var(--red-deep); font-weight: 700; }
   .reaction-grid { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
@@ -92,6 +98,14 @@
   <div id="board"></div>
   <div id="question"></div>
   <div class="players" id="players"></div>
+
+  <div class="panel-wrap reactions-wrap scores-wrap"><div class="panel reactions-admin">
+    <details id="scoresBox" open>
+      <summary><span class="kicker">Очки игроков</span> поправить счёт вручную</summary>
+      <p class="caption">±100 — сразу, своё число — введите и нажмите Enter.</p>
+      <div id="scoreRows" class="score-rows"></div>
+    </details>
+  </div></div>
 
   <div class="panel-wrap reactions-wrap"><div class="panel reactions-admin">
     <details id="reactionsBox">
@@ -161,8 +175,52 @@
       syncPause(g, () => ws.pause(false));
       document.getElementById("players").innerHTML = playersHtml(g);
       syncTypingDots(document.getElementById("players"));
+      renderScores(g);
       renderPlay(g);
     }
+
+    // Ручная правка очков: строки создаются один раз на игрока, дальше
+    // обновляется только число — иначе перерисовка стирала бы ввод ведущего.
+    const SCORE_STEP = 100;
+    function renderScores(g) {
+      const box = document.getElementById("scoreRows");
+      const players = g.players || [];
+      const ids = players.map(p => p.id).join(",");
+      if (box.dataset.ids !== ids) {
+        box.dataset.ids = ids;
+        box.innerHTML = players.map(p => `<div class="score-row" data-id="${p.id}">
+          <span class="name"></span>
+          <button type="button" data-d="-1">−${SCORE_STEP}</button>
+          <input type="number" inputmode="numeric" step="${SCORE_STEP}" aria-label="Счёт">
+          <button type="button" data-d="1">+${SCORE_STEP}</button></div>`).join("");
+        box.querySelectorAll(".score-row").forEach(row => {
+          const id = row.dataset.id, input = row.querySelector("input");
+          const score = () => (lastPlayers.find(p => p.id === id) || { score: 0 }).score;
+          row.querySelectorAll("button").forEach(b => {
+            b.onclick = () => ws.setScore(id, score() + Number(b.dataset.d) * SCORE_STEP);
+          });
+          const commit = () => {
+            const v = Math.round(Number(input.value));
+            if (input.value !== "" && Number.isFinite(v) && v !== score()) ws.setScore(id, v);
+            else input.value = score();
+          };
+          // Enter — просто уводим фокус: сохраняет onblur.
+          input.onkeydown = e => {
+            if (e.key === "Escape") input.value = score();
+            if (e.key === "Enter" || e.key === "Escape") input.blur();
+          };
+          input.onblur = commit;
+        });
+      }
+      lastPlayers = players;
+      players.forEach(p => {
+        const row = box.querySelector(`.score-row[data-id="${p.id}"]`);
+        row.querySelector(".name").textContent = p.name;
+        const input = row.querySelector("input");
+        if (document.activeElement !== input) input.value = p.score;
+      });
+    }
+    let lastPlayers = [];
 
     // Вопрос появился или ушёл — экран закрывает стая мышей, под ней меняем
     // табло на вопрос (и обратно), чтение начинается, когда стая улетела.

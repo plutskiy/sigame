@@ -22,6 +22,11 @@ type selectQuestionMsg struct {
 	Question int `json:"question"`
 }
 
+type setScoreMsg struct {
+	PlayerID string `json:"playerId"`
+	Score    int    `json:"score"`
+}
+
 type pauseMsg struct {
 	Paused bool `json:"paused"`
 }
