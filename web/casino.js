@@ -73,7 +73,9 @@
       this.onDecide = opts.onDecide || (() => {});
       this.shown = -1;        // сколько прокруток уже показано
       this.spinningUntil = 0; // до какого момента крутятся барабаны
+      this.readyAt = 0;       // до этого момента кнопки заблокированы (ждём стаю мышей на табло)
       this.timer = null;
+      this.readyTimer = null;
       this.offerSounded = false;
       this.celebrated = false; // фейерверк джекпота уже был
       this.resultKey = "";     // что сейчас в строке результата (чтобы не перезапускать штамп)
@@ -96,8 +98,9 @@
       this.strips.forEach((s, i) => restStrip(s, (i + 1) % SYMBOLS.length));
     }
 
-    update(g) {
+    update(g, readyAt) {
       this.g = g;
+      if (readyAt) this.readyAt = readyAt;
       const c = g.casino;
       if (!c) return;
       const player = (g.players || []).find((p) => p.id === c.playerId);
@@ -180,13 +183,18 @@
           ? `<div class="casino-wait">Ждём, решится ли…</div>` : "";
         return;
       }
+      // Пока на табло ещё летит стая мышей, кнопки блокируем — иначе игрок
+      // крутит автомат или отвечает раньше, чем вопрос появился на экране.
+      clearTimeout(this.readyTimer);
+      const notReady = Date.now() < this.readyAt;
+      if (notReady) this.readyTimer = setTimeout(() => this.render(), this.readyAt - Date.now());
       if (g.state === "casino_offer") {
-        actions.innerHTML = `<button class="casino-go">Крутить казино</button>
-          <button class="ghost casino-no">Ответить на вопрос</button>`;
+        actions.innerHTML = `<button class="casino-go"${notReady ? " disabled" : ""}>Крутить казино</button>
+          <button class="ghost casino-no"${notReady ? " disabled" : ""}>Ответить на вопрос</button>`;
         actions.querySelector(".casino-go").onclick = () => this.onDecide(true);
         actions.querySelector(".casino-no").onclick = () => this.onDecide(false);
       } else if (!c.done || spinning) {
-        actions.innerHTML = `<button class="casino-spin"${spinning ? " disabled" : ""}>Крутить!</button>`;
+        actions.innerHTML = `<button class="casino-spin"${spinning || notReady ? " disabled" : ""}>Крутить!</button>`;
         actions.querySelector(".casino-spin").onclick = (ev) => {
           ev.currentTarget.disabled = true; // до ответа сервера
           this.onSpin();

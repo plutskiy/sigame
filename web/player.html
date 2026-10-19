@@ -184,13 +184,16 @@
       const wait = readyAt - Date.now();
 
       clearTimeout(readyTimer);
+      // Таймер пересчитывает все блокировки задержкой (не только кнопку
+      // «Ответить», но и казино, крутку, торги, вопрос для всех), поэтому
+      // заводим его при любом состоянии, а не только когда вопрос открыт.
+      if (wait > 0) readyTimer = setTimeout(updateBuzz, wait);
       if (allowed && wait > 0) {
         btn.disabled = true;
         if (!btn.classList.contains("arming")) {
           btn.style.setProperty("--arm-ms", wait + "ms");
           btn.classList.add("arming");
         }
-        readyTimer = setTimeout(updateBuzz, wait);
       } else {
         btn.classList.remove("arming");
         btn.disabled = !allowed;
@@ -222,7 +225,7 @@
           onDecide: (yes) => (yes ? ws.casinoAccept() : ws.casinoDecline()),
         });
       }
-      casino.update(g);
+      casino.update(g, readyAt);
     }
 
     // ---------- Вопрос для всех: каждый пишет ответ с телефона ----------
@@ -247,6 +250,11 @@
       const form = box.querySelector(".all-form"), status = box.querySelector(".all-status");
       const writing = g.state === "all_writing";
       form.hidden = !writing || (mine.submitted && !allEditing);
+      // Пока на табло ещё летит стая мышей, отправку блокируем — иначе
+      // игрок успевает ответить раньше, чем вопрос появился на экране.
+      const notReady = Date.now() < readyAt;
+      form.querySelector("input").disabled = notReady;
+      form.querySelector("button").disabled = notReady;
       if (writing && !mine.submitted) status.innerHTML = "";
       else if (writing) status.innerHTML = `<div class="all-sent">Отправлено: «${escapeHtml(mine.text)}»</div>
         ${allEditing ? "" : `<button class="ghost" onclick="allEditing = true; updateBuzz(); const i = document.getElementById('allInput'); i.value = lastGame.all.answers.find(a => a.playerId === myId).text; i.focus();">Изменить</button>`}
@@ -255,6 +263,7 @@
         <div class="all-wait">${mine.judged ? (mine.correct ? "✓ Верно!" : "✗ Мимо") : mine.shown ? "Ведущий решает…" : "Ведущий открывает ответы…"}</div>`;
     }
     function sendAllAnswer() {
+      if (Date.now() < readyAt) return;
       const text = document.getElementById("allInput").value.trim();
       if (!text) return;
       allEditing = false;
@@ -275,7 +284,7 @@
           onDecide: (yes) => (yes ? ws.pullAccept() : ws.pullDecline()),
         });
       }
-      pull.update(g);
+      pull.update(g, readyAt);
     }
 
     // ---------- Торги (вопрос-аукцион) ----------
@@ -295,15 +304,18 @@
       }
       const min = g.bidding.minBid, max = me.score;
       const current = Math.min(Math.max(bidAmount || min, min), max);
+      // Пока на табло ещё летит стая мышей, слайдер и кнопки блокируем —
+      // иначе игрок делает ставку раньше, чем вопрос появился на экране.
+      const notReady = Date.now() < readyAt;
       box.innerHTML = `
         <div class="bid-note">Одна ставка вслепую: у кого больше — тот отвечает и рискует ею</div>
         <div class="bid-amount">${current}</div>
-        <input type="range" min="${min}" max="${max}" step="${min >= 100 ? 50 : 10}" value="${current}"
+        <input type="range" min="${min}" max="${max}" step="${min >= 100 ? 50 : 10}" value="${current}"${notReady ? " disabled" : ""}
           oninput="bidAmount = Number(this.value); document.querySelector('.bid-box .bid-amount').textContent = this.value;
             document.getElementById('bidGo').textContent = 'Поставить ' + this.value;">
         <div class="bid-buttons">
-          <button id="bidGo" onclick="ws.bid(Math.min(Math.max(bidAmount || ${min}, ${min}), ${max}))">Поставить ${current}</button>
-          <button class="ghost" onclick="ws.passBid()">Пас</button>
+          <button id="bidGo"${notReady ? " disabled" : ""} onclick="ws.bid(Math.min(Math.max(bidAmount || ${min}, ${min}), ${max}))">Поставить ${current}</button>
+          <button class="ghost"${notReady ? " disabled" : ""} onclick="ws.passBid()">Пас</button>
         </div>`;
     }
 

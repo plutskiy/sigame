@@ -49,6 +49,8 @@
       this.shownIndex = -1; // какая карточка сейчас нарисована
       this.taken = false;
       this.pending = false; // ждём ответа сервера на свайп
+      this.readyAt = 0;     // до этого момента кнопки заблокированы (ждём стаю мышей на табло)
+      this.readyTimer = null;
       el.innerHTML = `<div class="pull pull-${role}">
         <div class="pull-head">
           <div class="banner"><div class="banner-title">Крутка</div><div class="banner-sub">кто тебе по душе?</div></div>
@@ -63,8 +65,9 @@
       this.slot = this.root.querySelector(".pull-slot");
     }
 
-    update(g) {
+    update(g, readyAt) {
       this.g = g;
+      if (readyAt) this.readyAt = readyAt;
       const p = g.pull;
       if (!p) return;
       const player = (g.players || []).find((x) => x.id === p.playerId);
@@ -131,14 +134,19 @@
         actions.innerHTML = this.role === "player" && offer ? `<div class="pull-wait">Ждём, решится ли…</div>` : "";
         return;
       }
+      // Пока на табло ещё летит стая мышей, кнопки блокируем — иначе игрок
+      // решает или свайпает раньше, чем вопрос появился на экране.
+      clearTimeout(this.readyTimer);
+      const notReady = Date.now() < this.readyAt;
+      if (notReady) this.readyTimer = setTimeout(() => this.renderControls(offer, mine, this.g.pull), this.readyAt - Date.now());
       if (offer) {
-        actions.innerHTML = `<button class="pull-go">Листать карточки</button>
-          <button class="ghost pull-no">Ответить на вопрос</button>`;
+        actions.innerHTML = `<button class="pull-go"${notReady ? " disabled" : ""}>Листать карточки</button>
+          <button class="ghost pull-no"${notReady ? " disabled" : ""}>Ответить на вопрос</button>`;
         actions.querySelector(".pull-go").onclick = () => this.onDecide(true);
         actions.querySelector(".pull-no").onclick = () => this.onDecide(false);
       } else if (!p.taken) {
-        actions.innerHTML = `<button class="pull-btn nope" aria-label="Следующая карточка"${last ? " disabled" : ""}>✕</button>
-          <button class="pull-btn like" aria-label="Забрать номинал">♥</button>`;
+        actions.innerHTML = `<button class="pull-btn nope" aria-label="Следующая карточка"${last || notReady ? " disabled" : ""}>✕</button>
+          <button class="pull-btn like" aria-label="Забрать номинал"${notReady ? " disabled" : ""}>♥</button>`;
         actions.querySelector(".nope").onclick = () => this.swipe(false);
         actions.querySelector(".like").onclick = () => this.swipe(true);
       } else {
@@ -149,7 +157,7 @@
     // Решение игрока уходит на сервер; анимацию запускает пришедшее состояние.
     swipe(take) {
       const p = this.g.pull;
-      if (this.pending || p.taken || (!take && p.index >= p.total - 1)) return;
+      if (this.pending || p.taken || Date.now() < this.readyAt || (!take && p.index >= p.total - 1)) return;
       this.pending = true;
       this.root.querySelectorAll(".pull-btn").forEach((b) => (b.disabled = true));
       this.onSwipe(take);
@@ -167,7 +175,7 @@
         card.style.setProperty("--nope", Math.max(0, Math.min(1, -x / 90)));
       };
       card.addEventListener("pointerdown", (e) => {
-        if (this.g.pull.taken || this.pending) return;
+        if (this.g.pull.taken || this.pending || Date.now() < this.readyAt) return;
         x0 = e.clientX; dx = 0;
         card.setPointerCapture(e.pointerId);
         card.classList.add("dragging");
