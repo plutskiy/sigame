@@ -51,6 +51,8 @@ type GameUseCase interface {
 	// возвращает изменённые игры, чтобы разослать им новое состояние.
 	SetAvatar(sessionID, avatarURL string) []*domain.Game
 	StartGame(gameID string) (*domain.Game, error)
+	// SetPaused ставит игру на паузу или снимает её (только после старта).
+	SetPaused(gameID string, paused bool) (*domain.Game, error)
 	SelectQuestion(gameID string, ref domain.QuestionRef) (*domain.Game, error)
 	Buzz(gameID, playerID string) (*domain.Game, error)
 	Judge(gameID string, correct bool) (*domain.Game, error)
@@ -669,6 +671,21 @@ func normalizeName(name string) string {
 		name = string([]rune(name)[:MaxNameLength])
 	}
 	return name
+}
+
+func (u *gameUseCase) SetPaused(gameID string, paused bool) (*domain.Game, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	g, err := u.findByIDLocked(gameID)
+	if err != nil {
+		return nil, err
+	}
+	if paused && (g.State == domain.StateLobby || g.State == domain.StateFinished) {
+		return nil, fmt.Errorf("пауза доступна только во время игры")
+	}
+	g.Paused = paused
+	return g, nil
 }
 
 func (u *gameUseCase) StartGame(gameID string) (*domain.Game, error) {

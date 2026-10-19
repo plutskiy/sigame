@@ -532,7 +532,7 @@ button.ok { background: var(--green); color: var(--paper-ink); box-shadow: inset
 @keyframes rd-sweep { to { color: var(--pumpkin); } }
 .paused .rd span { animation-play-state: paused; }
 /* Чтение ждёт, пока стая мышей не улетит. */
-.held .rd span { animation-play-state: paused; }
+.held .rd span, .game-paused .rd span { animation-play-state: paused; }
 .question-price { font-family: var(--font-label); font-weight: 700; }
 
 /* ---------- Лобби: композиция экрана загрузки ---------- */
@@ -1091,6 +1091,24 @@ body > .sound-unlock { bottom: 58px; }
   .lobby-left { padding: 48px 8px 8px; }
   .splash { grid-template-columns: 1fr 40%; }
 }
+
+/* Пауза — весь экран темнеет, по центру крупная надпись. */
+#pauseOverlay {
+  position: fixed; inset: 0; z-index: 70;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  background: rgba(5, 4, 8, .82);
+  backdrop-filter: blur(3px) grayscale(.6);
+  text-align: center; padding: 16px;
+  animation: pause-in 300ms ease-out;
+}
+#pauseOverlay .pause-title {
+  font-family: var(--font-display); color: var(--cream);
+  font-size: clamp(64px, 16vw, 260px); line-height: 1; letter-spacing: .04em; text-transform: uppercase;
+  text-shadow: 6px 6px 0 #000, 0 0 40px rgba(227, 179, 65, .35);
+}
+#pauseOverlay .kicker { color: var(--gold); font-size: clamp(14px, 1.6vw, 24px); }
+#pauseOverlay button { font-size: 20px; padding: 12px 30px; }
+@keyframes pause-in { from { opacity: 0; } to { opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

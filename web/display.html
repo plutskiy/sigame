@@ -80,6 +80,7 @@
       if (msg === NO_GAME || msg === "game not found") {
         shownKey = null;
         renderSplash(null);
+        syncPause(null);
         document.getElementById("stage").innerHTML = lobbyHtml(null);
         document.getElementById("players").innerHTML = "";
         clearTimeout(retryTimer);
@@ -115,6 +116,7 @@
       renderSplash(g);
       document.getElementById("players").innerHTML = playersHtml(g);
       syncTypingDots(document.getElementById("players"));
+      syncPause(g);
     }
 
     // Лобби в композиции экрана загрузки: g === null — игры ещё нет, ждём ведущего.

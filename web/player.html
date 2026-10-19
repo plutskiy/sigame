@@ -149,6 +149,7 @@
     }
 
     function onState(g) {
+      syncPause(g);
       lastGame = g;
       document.body.classList.add("joined");
       document.getElementById("err").textContent = "";

@@ -17,6 +17,7 @@
   #joinUrl { color: var(--red-deep); word-break: break-all; }
   /* Игра создана — форма не нужна; игра началась — не нужна и кнопка «Старт». */
   body.created .setup .form, body.started #start { display: none; }
+  body:not(.started) #pause, body.finished #pause { display: none; }
   #newGame { display: none; margin-left: 12px; font-size: 13px; padding: 6px 12px; color: var(--paper-ink); box-shadow: inset 0 0 0 2px var(--paper-ink); vertical-align: middle; }
   body.created #newGame { display: inline-block; }
   #start { font-size: 20px; padding: 12px 30px; }
@@ -82,6 +83,7 @@
       <button onclick="createGame()">Создать игру</button>
     </div>
     <div class="code-line"><span class="kicker">Игра создана</span>Игроки заходят на <b id="joinUrl"></b>, табло — на <a href="/display.html" target="_blank">/display.html</a>
+      <button id="pause" class="ghost" onclick="ws.pause(true)">Пауза</button>
       <button id="newGame" class="ghost" onclick="newGame()">Новая игра</button></div>
     <button id="start" onclick="ws.start()">Старт</button>
   </div></div>
@@ -155,6 +157,8 @@
       savedGame.set("host", { code });
       document.body.classList.add("created");
       document.body.classList.toggle("started", g.state !== "lobby");
+      document.body.classList.toggle("finished", g.state === "finished");
+      syncPause(g, () => ws.pause(false));
       document.getElementById("players").innerHTML = playersHtml(g);
       syncTypingDots(document.getElementById("players"));
       renderPlay(g);
