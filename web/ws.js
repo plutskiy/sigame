@@ -200,13 +200,19 @@ function playersHtml(g) {
     }
     // Вопрос для всех: пока игрок пишет — пузырёк с тремя точками, отправил —
     // «✓», ответ открыт и оценён — ✓/✗ (сам текст — в ленте на табло).
+    // Карточки перерисовываются при каждом обновлении игры (у всех — когда
+    // кто-то один отправил ответ), поэтому «выскакивает» только пузырёк, чей
+    // статус сменился, а точки после вставки выравнивает syncTypingDots.
     let chat = "";
     const ans = g.all && g.all.answers.find(x => x.playerId === p.id);
     if (ans) {
-      chat = ans.judged ? `<span class="chat-mini ${ans.correct ? "ok" : "bad"}">${ans.correct ? "✓" : "✗"}</span>`
-        : ans.shown ? `<span class="chat-mini shown">💬</span>`
-        : ans.submitted ? `<span class="chat-mini done">✓</span>`
-        : `<span class="chat-mini typing" aria-label="пишет ответ"><i></i><i></i><i></i></span>`;
+      const status = ans.judged ? (ans.correct ? "ok" : "bad") : ans.shown ? "shown" : ans.submitted ? "done" : "typing";
+      const key = questionKey(g) + ":" + p.id;
+      const fresh = chatSeen[key] !== status ? " fresh" : "";
+      chatSeen[key] = status;
+      chat = status === "typing"
+        ? `<span class="chat-mini typing${fresh}" aria-label="пишет ответ"><i></i><i></i><i></i></span>`
+        : `<span class="chat-mini ${status}${fresh}">${{ ok: "✓", bad: "✗", shown: "💬", done: "✓" }[status]}</span>`;
     }
     return `<div class="${cls}">
       ${chat}
@@ -244,6 +250,16 @@ function streakHtml(p, where) {
   const cls = `streak streak-${where}${n >= STREAK_BLAZE ? " blaze" : ""}${up ? " up" : ""}`;
   return `<span class="${cls}" title="${n} верных ответов подряд">${flameSvg()}<b>${n}</b></span>`;
 }
+
+// Точки «пишет…» привязываем к началу шкалы времени страницы: тогда после
+// любой перерисовки карточек они прыгают с того же места, а не начинают заново.
+// Вызывать после вставки playersHtml в страницу.
+function syncTypingDots(root) {
+  root.querySelectorAll(".chat-mini.typing i").forEach(d => d.getAnimations().forEach(a => { a.startTime = 0; }));
+}
+
+// Какой статус пузырька каждого игрока уже показан: "вопрос:игрок" -> статус.
+const chatSeen = {};
 
 // Сообщение с ответом игрока для ленты на табло (вопрос для всех): аватарка,
 // имя и пузырь с текстом; оценённый ответ — со штампом ✓/✗.

@@ -156,6 +156,7 @@
       document.body.classList.add("created");
       document.body.classList.toggle("started", g.state !== "lobby");
       document.getElementById("players").innerHTML = playersHtml(g);
+      syncTypingDots(document.getElementById("players"));
       renderPlay(g);
     }
 

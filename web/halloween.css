@@ -655,8 +655,11 @@ body > .bat-swarm { position: fixed; inset: 0; z-index: 60; pointer-events: none
   min-width: 44px; height: 30px; padding: 0 10px; border-radius: 15px 15px 4px 15px;
   background: var(--cream); color: var(--paper-ink); font-weight: 700; font-size: 18px; line-height: 1;
   box-shadow: 2px 2px 0 #000;
-  animation: chat-in .3s cubic-bezier(.3, 1.6, .5, 1) both;
 }
+/* Выскакивает только пузырёк, у которого сменился статус (см. playersHtml). */
+.chat-mini.fresh { animation: chat-in .3s cubic-bezier(.3, 1.6, .5, 1) both; }
+/* Фазу точек выравнивает syncTypingDots (ws.js), чтобы перерисовка карточек
+   не перезапускала прыжки. */
 .chat-mini.typing i { width: 8px; height: 8px; border-radius: 50%; background: var(--paper-ink); animation: chat-dot 1.1s ease-in-out infinite; }
 .chat-mini.typing i:nth-child(2) { animation-delay: .15s; }
 .chat-mini.typing i:nth-child(3) { animation-delay: .3s; }
