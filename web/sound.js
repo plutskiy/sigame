@@ -49,14 +49,14 @@
     return noiseBuf;
   }
   // Короткий шум через фильтр — щелчки, удары, звон монет.
-  function noise(t, dur, vol, filterType, freq) {
+  function noise(t, dur, vol, filterType, freq, dest) {
     if (!noiseBuf) makeNoise();
     const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
     s.buffer = noiseBuf;
     f.type = filterType; f.frequency.value = freq;
     g.gain.setValueAtTime(vol, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(f).connect(g).connect(out);
+    s.connect(f).connect(g).connect(dest || out);
     s.start(t); s.stop(t + dur + 0.02);
   }
 
@@ -346,6 +346,142 @@
     },
   };
 
+  // ---------- Фоновая музыка: хэллоуинская петля, генерируется на лету ----------
+  // Ля минор (гармонический, с соль-диезом), 104 удара в минуту, петля из 16
+  // тактов: щипковый бас, клавесинное арпеджио, органный пэд, мелодия
+  // «музыкальной шкатулки», тихая перкуссия, колокол в начале петли и
+  // терменвокс в середине второй части. Ноты расставляются заранее на шкале
+  // времени аудио (планировщик с запасом ~0,3 с), поэтому не «плывут».
+  const BPM = 104, STEP = 60 / BPM / 2; // восьмая нота
+  const CHORDS = { Am: [57, 60, 64], F: [53, 57, 60], Dm: [50, 53, 57], E: [52, 56, 59], E7: [52, 56, 59, 62],
+    G: [55, 59, 62], Em: [52, 55, 59], C: [48, 52, 55] };
+  const BASS = { Am: 45, F: 41, Dm: 38, E: 40, E7: 40, G: 43, Em: 40, C: 36 };
+  // 16 тактов: часть A (тише, мелодия во второй половине) и часть B.
+  const SONG = ["Am", "F", "Dm", "E", "Am", "F", "Dm", "E7", "F", "G", "Em", "Am", "Dm", "Am", "F", "E7"];
+  // Мелодия по восьмым (0 — пауза), только где играет шкатулка.
+  const MELODY = {
+    4: [69, 0, 72, 0, 76, 0, 81, 0], 5: [84, 0, 81, 0, 77, 0, 72, 0],
+    6: [74, 0, 77, 0, 76, 0, 80, 0], 7: [81, 0, 0, 0, 80, 0, 76, 0],
+    8: [81, 0, 79, 0, 77, 0, 76, 0], 9: [74, 0, 79, 0, 83, 0, 86, 0],
+    10: [83, 0, 79, 0, 76, 0, 71, 0], 11: [72, 0, 76, 0, 81, 0, 84, 0],
+    12: [86, 0, 84, 0, 81, 0, 77, 0], 13: [76, 0, 81, 0, 84, 0, 88, 0],
+    14: [89, 0, 88, 0, 84, 0, 81, 0], 15: [80, 0, 76, 0, 71, 0, 68, 0],
+  };
+  const ARP = [0, 1, 2, 3, 2, 1, 0, 1];
+  const music = { enabled: true, want: false, playing: false, bus: null, timer: null, next: 0, step: 0 };
+  try { music.enabled = localStorage.getItem("sigame.music") !== "off"; } catch (e) {}
+
+  // Один шаг (восьмая) музыки в момент t на шину dest.
+  function musicStep(t, step, dest) {
+    const bar = Math.floor(step / 8) % SONG.length, pos = step % 8;
+    const name = SONG[bar], chord = CHORDS[name], partB = bar >= 8;
+    if (pos === 0) {
+      // Органный пэд на весь такт: два расстроенных «пилы» через мягкий фильтр.
+      const f = ctx.createBiquadFilter(), g = ctx.createGain(), len = STEP * 8;
+      f.type = "lowpass"; f.frequency.value = partB ? 1100 : 800;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.035, t + 0.5);
+      g.gain.setValueAtTime(0.035, t + len - 0.4);
+      g.gain.linearRampToValueAtTime(0.0001, t + len + 0.1);
+      f.connect(g).connect(dest);
+      chord.forEach((n) => [-7, 7].forEach((det) => {
+        const o = ctx.createOscillator();
+        o.type = "sawtooth"; o.frequency.value = note(n); o.detune.value = det;
+        o.connect(f); o.start(t); o.stop(t + len + 0.15);
+      }));
+      // Колокол в начале петли, терменвокс в середине второй части.
+      if (bar === 0) [1, 2.4, 3.0, 4.2].forEach((k, i) => bell(note(45) * k, t, 3.2 - i * 0.5, 0.06 / (i + 1), dest, 0));
+      if (bar === 12) {
+        const o = tone("sine", note(81), t + STEP * 2, STEP * 6, 0.05, dest);
+        o.frequency.setValueAtTime(note(81), t + STEP * 2);
+        o.frequency.linearRampToValueAtTime(note(88), t + STEP * 4);
+        o.frequency.linearRampToValueAtTime(note(84), t + STEP * 7);
+        const lfo = ctx.createOscillator(), d = ctx.createGain();
+        lfo.frequency.value = 6; d.gain.value = 10;
+        lfo.connect(d).connect(o.frequency); lfo.start(t); lfo.stop(t + STEP * 8.2);
+      }
+    }
+    // Щипковый бас: на «раз» и «три» основной тон, на «и» второй доли — квинта.
+    if (pos === 0 || pos === 4 || pos === 3 || pos === 7) {
+      const b = BASS[name] + (pos === 3 || pos === 7 ? 7 : 0);
+      tone("triangle", note(b), t, 0.32, pos === 0 ? 0.2 : 0.13, dest);
+      tone("sine", note(b - 12), t, 0.28, pos === 0 ? 0.16 : 0.08, dest);
+    }
+    // Клавесинное арпеджио по аккорду (октавой выше), чуть влево.
+    const tones = [chord[0] + 12, chord[1] + 12, chord[2] + 12, chord[0] + 24];
+    const a = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain();
+    if (a.pan) a.pan.value = -0.3;
+    a.connect(dest);
+    const hf = ctx.createBiquadFilter();
+    hf.type = "lowpass"; hf.frequency.value = 2600; hf.connect(a);
+    tone("square", note(tones[ARP[pos]]), t, 0.16, partB ? 0.03 : 0.024, hf);
+    // Мелодия шкатулки: чистый тон + призвук, вправо.
+    const m = MELODY[bar] && MELODY[bar][pos];
+    if (m) {
+      bell(note(m), t, 0.7, 0.06, dest, 0.3);
+      bell(note(m) * 3, t, 0.25, 0.012, dest, 0.3);
+    }
+    // Перкуссия: мягкий удар на «раз» и «три», «тик» на слабые доли.
+    if (pos === 0 || pos === 4) tone("sine", [95, 42], t, 0.22, partB ? 0.22 : 0.16, dest);
+    if (pos % 2 === 1) noise(t, 0.03, partB ? 0.05 : 0.035, "highpass", 7000, dest);
+  }
+
+  function musicTick() {
+    while (music.next < ctx.currentTime + 0.3) {
+      musicStep(music.next, music.step, music.bus);
+      music.next += STEP;
+      music.step++;
+    }
+  }
+
+  // Включить или выключить музыку с плавным переходом.
+  function musicApply() {
+    const on = music.enabled && music.want && ready();
+    if (on && !music.playing) {
+      music.playing = true;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, ctx.currentTime);
+      g.gain.linearRampToValueAtTime(0.55, ctx.currentTime + 2.5);
+      g.connect(wet(0.25));
+      music.bus = g;
+      music.step = 0; // каждый раз — с начала петли, с колокола
+      music.next = ctx.currentTime + 0.1;
+      musicTick();
+      music.timer = setInterval(musicTick, 100);
+    } else if (!on && music.playing) {
+      music.playing = false;
+      clearInterval(music.timer);
+      const g = music.bus, now = ctx.currentTime;
+      g.gain.cancelScheduledValues(now);
+      g.gain.setValueAtTime(g.gain.value, now);
+      g.gain.linearRampToValueAtTime(0.0001, now + 1.2);
+      setTimeout(() => g.disconnect(), 1500);
+    }
+  }
+
+  window.noirMusic = {
+    // Играть ли сейчас (табло: всегда, кроме открытого вопроса).
+    set(want) { music.want = !!want; audio(); musicApply(); },
+    // Кнопка «♫ Музыка» в углу табло: вкл/выкл, запоминается в браузере.
+    toggleButton() {
+      const btn = document.createElement("button");
+      btn.className = "music-toggle";
+      btn.type = "button";
+      const label = () => { btn.textContent = music.enabled ? "♫ Музыка: вкл" : "♫ Музыка: выкл"; btn.classList.toggle("off", !music.enabled); };
+      btn.onclick = () => {
+        music.enabled = !music.enabled;
+        try { localStorage.setItem("sigame.music", music.enabled ? "on" : "off"); } catch (e) {}
+        label(); unlock(); setTimeout(musicApply, 100);
+      };
+      label();
+      document.body.append(btn);
+    },
+    // Играет ли музыка сейчас.
+    get playing() { return music.playing; },
+    // Для превью: расставить steps восьмых, начиная с t, на основной выход.
+    _render(t, steps) { for (let i = 0; i < steps; i++) musicStep(t + i * STEP, i, out); },
+  };
+
   window.noirSound = {
     // Проиграть звук name через delayMs; volume — 0..1; arg — доп. параметр.
     play(name, { delayMs = 0, volume = 1, arg } = {}) {
@@ -366,7 +502,7 @@
       addEventListener("pointerdown", () => setTimeout(sync, 100));
       addEventListener("keydown", () => setTimeout(sync, 100));
       audio();
-      if (ctx) ctx.onstatechange = sync;
+      if (ctx) ctx.onstatechange = () => { sync(); musicApply(); };
       sync();
     },
   };

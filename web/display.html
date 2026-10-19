@@ -59,6 +59,8 @@
   <script>
     noirSwarmPrepare(); // стая мышей для смены вопросов рисуется заранее
     noirSound.unlockButton(); // браузер даёт звук только после клика по странице
+    noirMusic.toggleButton(); // фоновая музыка: играет, пока нет открытого вопроса
+    noirMusic.set(true);
     let ws;
     let shownKey = null;     // какой вопрос (или табло) сейчас нарисован
     let revealedKey = null;  // для какого вопроса уже показан текст (после торгов/секрета)
@@ -89,6 +91,8 @@
 
     function onState(g) {
       document.getElementById("err").textContent = "";
+      // Музыка — всегда, кроме открытого вопроса (казино, крутка, торги — тоже вопрос).
+      noirMusic.set(!g.current);
       renderStage(g);
       renderAuction(g);
       renderSplash(g);

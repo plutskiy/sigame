@@ -1042,6 +1042,15 @@ body > .sound-unlock {
   box-shadow: inset 0 0 0 2px var(--gold), var(--shadow-hard-sm);
 }
 body > .sound-unlock[hidden] { display: none; }
+/* Кнопка фоновой музыки — в том же углу, «Включить звук» над ней. */
+body > .music-toggle {
+  position: fixed; right: 14px; bottom: 14px; left: auto; z-index: 70; width: auto; max-width: none;
+  font-size: 13px; padding: 7px 12px; background: var(--night-900); color: var(--cream); opacity: .7;
+  box-shadow: inset 0 0 0 2px var(--gold), var(--shadow-hard-sm);
+}
+body > .music-toggle:hover { opacity: 1; }
+body > .music-toggle.off { color: var(--paper-300); box-shadow: inset 0 0 0 2px #3c4558, var(--shadow-hard-sm); }
+body > .sound-unlock { bottom: 58px; }
 
 /* ---------- Телефоны ---------- */
 @media (max-width: 600px) {
