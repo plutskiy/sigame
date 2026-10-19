@@ -147,6 +147,26 @@
       bell(note(83), t, 0.7, 0.05 * v, bus, 0);
       [79, 83, 86, 91].forEach((n, i) => bell(note(n), t + 0.12 + i * 0.05, 0.35, 0.04 * v, bus, (i - 1.5) * 0.3));
     },
+    // Верный ответ: восходящий мажорный перезвон и искорки.
+    right(t, v) {
+      const bus = wet(0.3);
+      [72, 76, 79, 84].forEach((n, i) => {
+        bell(note(n), t + i * 0.075, 0.5, 0.1 * v, bus, (i - 1.5) * 0.25);
+        tone("triangle", note(n), t + i * 0.075, 0.18, 0.05 * v, bus);
+      });
+      tone("triangle", note(88), t + 0.3, 0.7, 0.06 * v, bus);
+      for (let i = 0; i < 6; i++) bell(3200 + Math.random() * 2000, t + 0.32 + Math.random() * 0.4, 0.1, 0.03 * v, bus, Math.random() * 2 - 1);
+    },
+    // Неверный ответ: низкий двойной гудок «э-э», как ошибка в викторине.
+    wrong(t, v) {
+      const f = ctx.createBiquadFilter();
+      f.type = "lowpass"; f.frequency.value = 900; f.Q.value = 3;
+      f.connect(out);
+      [[0, 0.16], [0.2, 0.32]].forEach(([at, d]) => {
+        tone("square", [note(43), note(41)], t + at, d, 0.16 * v, f);
+        tone("sawtooth", [note(44), note(42)], t + at, d, 0.08 * v, f);
+      });
+    },
     // Сообщение: короткий двойной «блип», как пришедшее в мессенджере.
     message(t, v) {
       tone("sine", note(84), t, 0.09, 0.16 * v);

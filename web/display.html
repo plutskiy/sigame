@@ -248,7 +248,10 @@
           const tmp = document.createElement("div");
           tmp.innerHTML = html;
           const fresh = tmp.firstElementChild;
-          if (a.judged && old.dataset.judged !== "true") fresh.classList.add("stamped");
+          if (a.judged && old.dataset.judged !== "true") {
+            fresh.classList.add("stamped");
+            if (window.noirSound) noirSound.play(a.correct ? "right" : "wrong");
+          }
           old.replaceWith(fresh);
           fresh.dataset.judged = String(a.judged);
           return;
