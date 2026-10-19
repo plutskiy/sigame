@@ -481,6 +481,16 @@ button.ok { background: var(--green); color: var(--paper-ink); box-shadow: inset
 }
 .pcard.offline { filter: grayscale(1); opacity: .45; }
 
+/* Нажал «Ответить», но другой успел раньше — аватарка светится цветом игрока. */
+.pcard.late-buzz .pcard-avatar {
+  box-shadow: 0 0 0 3px var(--acc), 0 0 18px 4px var(--acc);
+  animation: late-buzz 1.2s ease-in-out infinite alternate;
+}
+@keyframes late-buzz {
+  from { box-shadow: 0 0 0 3px var(--acc), 0 0 10px 2px var(--acc); }
+  to { box-shadow: 0 0 0 3px var(--acc), 0 0 26px 8px var(--acc); }
+}
+
 /* Чья очередь выбирать вопрос — тонкая янтарная рамка вокруг карточки. */
 .pcard.picking { box-shadow: inset 0 0 0 2px var(--paper-800), 0 0 0 3px var(--amber), var(--shadow-hard-sm); }
 

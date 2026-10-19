@@ -159,6 +159,8 @@ type PlayerView struct {
 	Emote    string `json:"emote,omitempty"`
 	EmoteSeq int    `json:"emoteSeq,omitempty"`
 	EmoteAge int64  `json:"emoteAge,omitempty"`
+	// LateBuzz — нажал «Ответить», но другой успел раньше (пока тот отвечает).
+	LateBuzz bool `json:"lateBuzz,omitempty"`
 }
 
 // BuildView строит персональный снимок игры для клиента с ролью role и
@@ -213,6 +215,7 @@ func BuildView(g *domain.Game, role domain.Role, playerID string) GameView {
 			Avatar:    p.AvatarURL,
 			Color:     p.Color,
 			Streak:    p.Streak,
+			LateBuzz:  g.Buzz != nil && g.Buzz.Late[id],
 		}
 		if age := time.Since(p.EmoteAt); p.Emote != "" && age < domain.EmoteTTL {
 			pv.Emote, pv.EmoteSeq, pv.EmoteAge = p.Emote, p.EmoteSeq, age.Milliseconds()

@@ -180,6 +180,7 @@ function playersHtml(g) {
     if (p.id === g.answeringPlayerId) cls += " answering";
     if (p.id === g.currentPickerId) cls += " picking";
     if (p.lockedOut) cls += " locked";
+    if (p.lateBuzz) cls += " late-buzz";
     if (!p.connected) cls += " offline";
     // Торги вслепую: пока идут — только «ставка ✓»/«пас» (сумму видят
     // сам игрок и ведущий), после вскрытия — суммы всех.

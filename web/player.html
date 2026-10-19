@@ -114,6 +114,10 @@
     let readyAt = 0;    // когда можно жать кнопку (Date.now())
     let readyTimer = null;
     let prevState = "";
+    // Кто-то нажал раньше — кнопка ещё немного жмётся, чтобы опоздавшего
+    // подсветили на табло (сервер запоминает «попытался, но не успел»).
+    const LATE_BUZZ_MS = 1500;
+    let lateUntil = 0;
     let myAvatar = "";  // URL загруженной аватарки (до входа в игру)
 
     let retryTimer = null;
@@ -164,6 +168,11 @@
         // От казино отказались — вопрос только сейчас появился на табло.
         readyAt = Date.now() + BUZZ_DELAY_MS;
       }
+      if (prevState === "question_shown" && g.state === "answering" && g.answeringPlayerId !== myId) {
+        lateUntil = Date.now() + LATE_BUZZ_MS;
+      } else if (g.state !== "answering") {
+        lateUntil = 0;
+      }
       prevState = g.state;
       updateBuzz();
     }
@@ -180,10 +189,12 @@
       }
 
       const btn = document.getElementById("buzz");
-      const allowed = g.state === "question_shown" && !(me && me.lockedOut);
+      const late = g.state === "answering" && Date.now() < lateUntil && me && !me.lateBuzz && !me.lockedOut;
+      const allowed = (g.state === "question_shown" && !(me && me.lockedOut)) || late;
       const wait = readyAt - Date.now();
 
       clearTimeout(readyTimer);
+      if (late) readyTimer = setTimeout(updateBuzz, lateUntil - Date.now());
       // Таймер пересчитывает все блокировки задержкой (не только кнопку
       // «Ответить», но и казино, крутку, торги, вопрос для всех), поэтому
       // заводим его при любом состоянии, а не только когда вопрос открыт.

@@ -855,8 +855,13 @@ func (u *gameUseCase) Buzz(gameID, playerID string) (*domain.Game, error) {
 	if err != nil {
 		return nil, err
 	}
+	if g.State == domain.StateAnswering && g.Buzz != nil {
+		// Кто-то уже отвечает — запоминаем опоздавшего и на сколько.
+		recordLateBuzz(g, playerID, u.now())
+		return g, nil
+	}
 	if g.State != domain.StateQuestionShown {
-		// Кто-то уже отвечает или вопрос не открыт — игнорируем лишние нажатия.
+		// Вопрос не открыт — игнорируем лишние нажатия.
 		return g, nil
 	}
 	if g.LockedOut[playerID] {
@@ -867,8 +872,21 @@ func (u *gameUseCase) Buzz(gameID, playerID string) (*domain.Game, error) {
 	}
 
 	g.AnsweringPlayerID = playerID
+	g.Buzz = &domain.BuzzRace{WinnerID: playerID, At: u.now(), Late: map[string]bool{}}
 	g.State = domain.StateAnswering
 	return g, nil
+}
+
+// recordLateBuzz отмечает опоздавшее нажатие: не победителя, не выбывших и только в пределах BuzzLateWindow.
+func recordLateBuzz(g *domain.Game, playerID string, now time.Time) {
+	b := g.Buzz
+	if playerID == b.WinnerID || g.LockedOut[playerID] || g.Players[playerID] == nil {
+		return
+	}
+	if now.Sub(b.At) > domain.BuzzLateWindow {
+		return
+	}
+	b.Late[playerID] = true
 }
 
 func (u *gameUseCase) Bid(gameID, playerID string, amount int) (*domain.Game, error) {
@@ -1009,6 +1027,7 @@ func (u *gameUseCase) Judge(gameID string, correct bool) (*domain.Game, error) {
 
 	g.LockedOut[player.ID] = true
 	g.AnsweringPlayerID = ""
+	g.Buzz = nil
 
 	if u.allPlayersLockedOut(g) {
 		u.closeQuestion(g, ref)
@@ -1028,6 +1047,7 @@ func (u *gameUseCase) closeQuestion(g *domain.Game, ref domain.QuestionRef) {
 	g.All = nil
 	g.Current = nil
 	g.AnsweringPlayerID = ""
+	g.Buzz = nil
 	g.LockedOut = make(map[string]bool)
 	g.State = domain.StateRoundBoard
 

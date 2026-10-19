@@ -119,6 +119,8 @@ type Game struct {
 	// AnsweringPlayerID — кто сейчас нажал buzz и ждёт решения ведущего, либо
 	// (для вопросов-аукционов/секретов) кто назначен отвечать без buzz.
 	AnsweringPlayerID string
+	// Buzz — кто нажал «Ответить» первым и кто опоздал (nil, пока не жали).
+	Buzz *BuzzRace
 
 	// CurrentPickerID — чья очередь выбирать вопрос с табло: игрок, который
 	// последним ответил на вопрос верно (или первый игрок при старте игры).
@@ -146,6 +148,17 @@ type Game struct {
 	Pull *Pull
 	// All — ответы на текущий вопрос для всех (nil вне такого вопроса).
 	All *AllRound
+}
+
+// BuzzLateWindow — сколько после первого нажатия ещё засчитываются
+// опоздавшие (их аватарки подсвечиваются на табло).
+const BuzzLateWindow = 2 * time.Second
+
+// BuzzRace — гонка за кнопку «Ответить»: кто успел первым и кто опоздал.
+type BuzzRace struct {
+	WinnerID string
+	At       time.Time
+	Late     map[string]bool // кто тоже нажал, но не успел
 }
 
 // AllAnswerMaxLen — максимальная длина письменного ответа в символах.
