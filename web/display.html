@@ -89,8 +89,25 @@
       document.getElementById("err").textContent = msg;
     }
 
+    // Ведущий оценил ответ (обычный вопрос, аукцион, секрет): отдельного
+    // события нет, поэтому сравниваем счёт того, кто отвечал, до и после —
+    // вырос — «верно», упал — «неверно».
+    let judging = null; // { id, score } — кто сейчас отвечает и его счёт
+    function judgeSound(g) {
+      if (judging && g.answeringPlayerId !== judging.id) {
+        const p = (g.players || []).find(x => x.id === judging.id);
+        if (p && p.score !== judging.score && window.noirSound) noirSound.play(p.score > judging.score ? "right" : "wrong");
+        judging = null;
+      }
+      if (g.state === "answering" && g.answeringPlayerId) {
+        const p = g.players.find(x => x.id === g.answeringPlayerId);
+        if (p) judging = { id: p.id, score: p.score };
+      }
+    }
+
     function onState(g) {
       document.getElementById("err").textContent = "";
+      judgeSound(g);
       // Музыка — всегда, кроме открытого вопроса (казино, крутка, торги — тоже вопрос).
       noirMusic.set(!g.current);
       renderStage(g);
@@ -308,6 +325,7 @@
       if (!p) { splashFor = null; el.innerHTML = ""; return; }
       if (splashFor === p.id) return; // уже показана — не перезапускаем «штамп»
       splashFor = p.id;
+      if (window.noirSound) noirSound.play("buzzIn");
       const face = p.avatar && p.avatar.startsWith("/avatars/")
         ? `<img src="${encodeURI(p.avatar)}" alt="">`
         : `<img class="monster" src="${noirMonster(playerColor(p))}" alt="">`;
