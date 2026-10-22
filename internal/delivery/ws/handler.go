@@ -78,8 +78,49 @@ func (h *Handler) readPump(c *Client) {
 	}
 }
 
+// pauseAllowed — что можно делать, пока игра на паузе: снять паузу,
+// подключиться, показать эмоцию и поправить счёт. Остальные ходы ждут продолжения.
+var pauseAllowed = map[string]bool{"pause": true, "join": true, "create_game": true, "emote": true, "set_score": true}
+
 func (h *Handler) handle(c *Client, msgType string, raw []byte) error {
+	if c.gameID != "" && !pauseAllowed[msgType] {
+		paused := false
+		_ = h.hub.games.Read(c.gameID, func(g *domain.Game) { paused = g.Paused })
+		if paused {
+			return errors.New("игра на паузе")
+		}
+	}
 	switch msgType {
+	case "set_score":
+		if c.role != domain.RoleHost {
+			return errors.New("менять очки может только ведущий")
+		}
+		var m setScoreMsg
+		if err := json.Unmarshal(raw, &m); err != nil {
+			return err
+		}
+		g, err := h.hub.games.SetScore(c.gameID, m.PlayerID, m.Score)
+		if err != nil {
+			return err
+		}
+		h.hub.Broadcast(g)
+		return nil
+
+	case "pause":
+		if c.role != domain.RoleHost {
+			return errors.New("поставить паузу может только ведущий")
+		}
+		var m pauseMsg
+		if err := json.Unmarshal(raw, &m); err != nil {
+			return err
+		}
+		g, err := h.hub.games.SetPaused(c.gameID, m.Paused)
+		if err != nil {
+			return err
+		}
+		h.hub.Broadcast(g)
+		return nil
+
 	case "create_game":
 		if c.gameID != "" {
 			return errAlreadyJoined

@@ -26,6 +26,8 @@ type GameView struct {
 
 	Players           []PlayerView `json:"players"`
 	AnsweringPlayerID string       `json:"answeringPlayerId,omitempty"`
+	// Paused — игра на паузе (табло и телефоны затемнены).
+	Paused bool `json:"paused,omitempty"`
 
 	// CurrentPickerID — чья очередь выбирать вопрос с табло.
 	CurrentPickerID string `json:"currentPickerId,omitempty"`
@@ -177,6 +179,7 @@ func BuildView(g *domain.Game, role domain.Role, playerID string) GameView {
 		CurrentRound:      g.CurrentRound,
 		AnsweringPlayerID: g.AnsweringPlayerID,
 		CurrentPickerID:   g.CurrentPickerID,
+		Paused:            g.Paused,
 	}
 
 	if g.State != domain.StateLobby && g.State != domain.StateFinished {

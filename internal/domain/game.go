@@ -109,6 +109,9 @@ type Game struct {
 	Players map[string]*Player // playerID -> Player
 
 	State GameState
+	// Paused — ведущий поставил игру на паузу: табло затемнено, ходы
+	// (кроме эмоций) не принимаются, пока пауза не снята.
+	Paused bool
 
 	CurrentRound int
 	Current      *QuestionRef // текущий открытый вопрос, nil если на табло

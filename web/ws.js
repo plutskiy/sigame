@@ -39,6 +39,8 @@ function connectGame({ onState, onError, onOpen }) {
     buzz: () => send({ type: "buzz" }),
     judge: (correct) => send({ type: "judge", correct }),
     closeQuestion: () => send({ type: "close_question" }),
+    pause: (paused) => send({ type: "pause", paused }),
+    setScore: (playerId, score) => send({ type: "set_score", playerId, score }),
     bid: (amount) => send({ type: "bid", amount }),
     passBid: () => send({ type: "pass_bid" }),
     closeBidding: () => send({ type: "close_bidding" }),
@@ -119,6 +121,26 @@ const READ_MS_PER_CHAR = 60;
 
 // Ключ текущего вопроса: меняется только когда открыли другой вопрос,
 // поэтому по нему понятно, надо ли перезапускать анимацию и задержку кнопки.
+// ---------- Пауза: весь экран темнеет, поверх — крупная надпись «Пауза» ----------
+// resume — только у ведущего: кнопка «Продолжить» прямо на затемнении.
+function syncPause(g, resume) {
+  let el = document.getElementById("pauseOverlay");
+  document.body.classList.toggle("game-paused", !!(g && g.paused));
+  if (!g || !g.paused) {
+    if (el) el.remove();
+    return;
+  }
+  if (el) return;
+  el = document.createElement("div");
+  el.id = "pauseOverlay";
+  el.setAttribute("role", "status");
+  el.innerHTML = `<div class="pause-title">Пауза</div>
+    <div class="kicker">${resume ? "Игроки ждут продолжения" : "Ведущий скоро продолжит игру"}</div>
+    ${resume ? `<button class="ok">Продолжить</button>` : ""}`;
+  if (resume) el.querySelector("button").onclick = resume;
+  document.body.appendChild(el);
+}
+
 function questionKey(g) {
   const c = g.current;
   return c ? `${c.round}:${c.theme}:${c.question}` : "";
