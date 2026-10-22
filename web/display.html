@@ -23,12 +23,17 @@
   /* Открытие ответов на вопрос для всех: вопрос мельче, под ним лента. */
   #stage.all-reveal .question { justify-content: flex-start; padding-top: 10px; gap: 12px; }
   #stage.all-reveal .scene-text { font-size: clamp(18px, 2.4vw, 38px); }
-  #stage.all-reveal img.scene, #stage.all-reveal video.scene { max-height: 16vh; }
+  #stage.all-reveal .scene-media { flex: 0 0 16vh; }
   #stage .casino, #stage .pull { justify-content: center; }
   .question-price { font-size: clamp(22px, 3vw, 44px); }
   .scene-text { font-size: clamp(24px, 4vw, 64px); max-width: 1400px; }
-  img.scene, video.scene { max-width: 90%; max-height: 48vh; border: 6px solid var(--paper-300); outline: 2px solid #000; box-shadow: var(--shadow-hard); filter: contrast(1.05) saturate(.9); }
-  #arena.answering img.scene, #arena.answering video.scene { max-height: 22vh; }
+  img.scene, video.scene { border: 6px solid var(--paper-300); outline: 2px solid #000; box-shadow: var(--shadow-hard); filter: contrast(1.05) saturate(.9); }
+  /* Картинка и видео занимают всё место между ценой и игроками (размер кадра считает media.js). */
+  .question.has-media { padding: 0 1vw 4px; gap: 10px; }
+  .question.has-media .question-price { font-size: clamp(18px, 2.2vw, 34px); }
+  .question.has-media .scene-text { font-size: clamp(20px, 3vw, 48px); }
+  .scene-media { flex: 1 1 0; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
+  .scene-media img.scene, .scene-media video.scene { max-width: none; max-height: none; display: block; box-sizing: border-box; object-fit: contain; background: #000; }
 
   /* Нижняя строка с игроками; по бокам оставляем место зомби и вампиру. */
   #players { flex: 0 0 auto; padding: 12px clamp(0px, 11vw, 180px) 0; flex-wrap: nowrap; overflow-x: auto; overflow-y: visible; }
@@ -56,6 +61,7 @@
   <script src="sound.js"></script>
   <script src="casino.js"></script>
   <script src="pull.js"></script>
+  <script src="media.js"></script>
   <script>
     noirSwarmPrepare(); // стая мышей для смены вопросов рисуется заранее
     noirSound.unlockButton(); // браузер даёт звук только после клика по странице
@@ -239,6 +245,7 @@
             <div class="question-price"><span class="plate">${g.current.price}</span></div>
             ${body}
           </div>`;
+          noirMedia.enhance(el);
         }
         el.classList.toggle("paused", g.state === "answering");
         if (audioOnly) pauseWhileAnswering(el, g.state === "answering");
