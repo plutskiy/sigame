@@ -111,6 +111,7 @@
     noirSwarmPrepare(); // стая мышей для смены вопросов рисуется заранее
     let ws;
     let shownKey = null;
+    let revealedKey = null; // для какого вопроса видео уже раскрыто («угадай по аудио»)
     let seen = false; // первая отрисовка после загрузки — без стаи мышей
 
     // code — игра, в которую ведущий возвращается (после перезагрузки или
@@ -212,13 +213,17 @@
 
       // Сцены перерисовываем только для нового вопроса, чтобы не сбрасывать анимацию чтения.
       const key = questionKey(g);
+      const revealed = g.state === "question_revealed";
+      const audioOnly = g.current.type === "audio_guess" && !revealed;
       const caption = g.state === "bidding" ? "торги" : g.state === "secret_picking" ? "секрет — выберите получателя"
         : g.state === "casino_offer" ? "казино — игрок решает" : g.state === "casino" ? "казино"
         : g.state === "pull_offer" ? "крутка — игрок решает" : g.state === "pull" ? "крутка"
-        : g.state === "all_writing" ? "вопрос для всех — пишут ответы" : g.state === "all_reveal" ? "вопрос для всех — ответы" : "вопрос открыт";
+        : g.state === "all_writing" ? "вопрос для всех — пишут ответы" : g.state === "all_reveal" ? "вопрос для всех — ответы"
+        : revealed ? "видео-раскрытие" : g.current.type === "audio_guess" ? "угадай по аудио — очки ×2" : "вопрос открыт";
       if (key !== shownKey) {
         shownKey = key;
-        const scenes = g.current.scenes && g.current.scenes.length ? readingScenesHtml(g.current.scenes) : "";
+        if (revealed) revealedKey = key;
+        const scenes = g.current.scenes && g.current.scenes.length ? readingScenesHtml(g.current.scenes, audioOnly) : "";
         el.innerHTML = `<div class="question panel-dark">
           <div class="question-head"><span class="question-price plate">${g.current.price}</span><span class="caption">${caption}</span></div>
           <div id="scenes">${scenes}</div>
@@ -226,8 +231,15 @@
         </div>`;
       } else {
         el.querySelector(".caption").textContent = caption;
+        if (revealed && revealedKey !== key) {
+          // Вопрос только что раскрылся — заменяем звук на видео с картинкой.
+          revealedKey = key;
+          const scenes = g.current.scenes && g.current.scenes.length ? readingScenesHtml(g.current.scenes, false) : "";
+          el.querySelector("#scenes").innerHTML = scenes;
+        }
       }
       el.classList.toggle("paused", g.state === "answering");
+      if (audioOnly) pauseWhileAnswering(el, g.state === "answering");
 
       let html = "";
       if (g.state === "bidding") {
@@ -246,6 +258,9 @@
           <button class="ok" onclick="ws.judge(true)">Верно</button>
           <button onclick="ws.judge(false)">Неверно</button>
         </div>`;
+      }
+      if (revealed) {
+        html += `<div class="judge"><button class="ok" onclick="ws.closeQuestion()">Закрыть вопрос</button></div>`;
       }
       document.getElementById("controls").innerHTML = html;
     }

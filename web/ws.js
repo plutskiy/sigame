@@ -38,6 +38,7 @@ function connectGame({ onState, onError, onOpen }) {
       send({ type: "select_question", round, theme, question }),
     buzz: () => send({ type: "buzz" }),
     judge: (correct) => send({ type: "judge", correct }),
+    closeQuestion: () => send({ type: "close_question" }),
     bid: (amount) => send({ type: "bid", amount }),
     passBid: () => send({ type: "pass_bid" }),
     closeBidding: () => send({ type: "close_bidding" }),
@@ -74,7 +75,9 @@ const savedGame = {
   clear(key) { try { localStorage.removeItem("sigame." + key); } catch (e) {} },
 };
 
-function sceneHtml(scene) {
+// audioOnly — для вопроса «угадай по аудио» (QuestionAudioGuess): пока он не
+// раскрыт, video-сцена играет только звуком, картинка показывается после.
+function sceneHtml(scene, audioOnly) {
   switch (scene.type) {
     case "text":
       return `<div class="scene scene-text">${escapeHtml(scene.content)}</div>`;
@@ -83,10 +86,23 @@ function sceneHtml(scene) {
     case "audio":
       return `<audio class="scene scene-audio" src="${encodeURI(scene.content)}" controls autoplay></audio>`;
     case "video":
+      if (audioOnly) {
+        return `<audio class="scene scene-audio" src="${encodeURI(scene.content)}" controls autoplay></audio>`;
+      }
       return `<video class="scene scene-video" src="${encodeURI(scene.content)}" controls autoplay></video>`;
     default:
       return "";
   }
+}
+
+// Пока кто-то отвечает на вопрос «угадай по аудио», звук ставится на паузу
+// (чтобы отвечающего не подслушивал звук из динамиков), и возобновляется,
+// если ответ неверный и вопрос снова открыт для остальных.
+function pauseWhileAnswering(container, answering) {
+  const el = container.querySelector("#scenes audio.scene-audio, .scene-audio");
+  if (!el) return;
+  if (answering) el.pause();
+  else if (el.paused) el.play().catch(() => {});
 }
 
 function escapeHtml(s) {
@@ -338,10 +354,10 @@ function avatarHtml(p, extraClass) {
 
 // Сцены вопроса; текстовые сцены разбиты на буквы, и цвет проходит по ним
 // с шагом READ_MS_PER_CHAR. Несколько текстовых сцен читаются одна за другой.
-function readingScenesHtml(scenes) {
+function readingScenesHtml(scenes, audioOnly) {
   let offset = 0;
   return scenes.map(s => {
-    if (s.type !== "text") return sceneHtml(s);
+    if (s.type !== "text") return sceneHtml(s, audioOnly);
     const letters = Array.from(s.content).map(ch =>
       `<span style="--i:${offset++}">${escapeHtml(ch)}</span>`).join("");
     return `<div class="scene scene-text rd" style="--step:${READ_MS_PER_CHAR}ms">${letters}</div>`;

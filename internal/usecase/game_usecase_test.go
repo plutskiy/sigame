@@ -10,7 +10,7 @@ import (
 func newTestGame(t *testing.T) (GameUseCase, *domain.Game, *domain.Player, *domain.Player) {
 	t.Helper()
 
-	u := NewGameUseCase(repository.NewFilePackRepository("../pack/example"))
+	u := NewGameUseCase(repository.NewFilePackRepository("../../packs"))
 
 	g, err := u.CreateGame("halloween", "host-session")
 	if err != nil {

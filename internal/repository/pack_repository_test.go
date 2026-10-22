@@ -3,7 +3,7 @@ package repository
 import "testing"
 
 func TestFilePackRepository_Load(t *testing.T) {
-	repo := NewFilePackRepository("../pack/example")
+	repo := NewFilePackRepository("../../packs")
 
 	p, err := repo.Load("halloween")
 	if err != nil {
@@ -16,8 +16,8 @@ func TestFilePackRepository_Load(t *testing.T) {
 	if len(p.Rounds) != 1 {
 		t.Fatalf("len(Rounds) = %d, want 1", len(p.Rounds))
 	}
-	if len(p.Rounds[0].Themes) != 4 {
-		t.Fatalf("len(Themes) = %d, want 4", len(p.Rounds[0].Themes))
+	if len(p.Rounds[0].Themes) != 5 {
+		t.Fatalf("len(Themes) = %d, want 5", len(p.Rounds[0].Themes))
 	}
 }
 
@@ -30,7 +30,7 @@ func TestFilePackRepository_Load_MissingMedia(t *testing.T) {
 }
 
 func TestFilePackRepository_List(t *testing.T) {
-	repo := NewFilePackRepository("../pack/example")
+	repo := NewFilePackRepository("../../packs")
 
 	names, err := repo.List()
 	if err != nil {

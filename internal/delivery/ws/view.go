@@ -139,6 +139,7 @@ type QuestionView struct {
 	Theme    int          `json:"theme"`
 	Question int          `json:"question"`
 	Price    int          `json:"price"`
+	Type     string       `json:"type,omitempty"`
 	Scenes   []pack.Scene `json:"scenes"`
 	Answer   string       `json:"answer,omitempty"`
 }
@@ -263,6 +264,7 @@ func buildQuestionView(g *domain.Game, ref domain.QuestionRef, role domain.Role)
 		Theme:    ref.Theme,
 		Question: ref.Question,
 		Price:    q.Price,
+		Type:     string(q.Type),
 	}
 
 	// Пока идёт аукцион или ведущий выбирает получателя секрета, сам вопрос

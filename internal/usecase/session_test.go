@@ -9,7 +9,7 @@ import (
 
 func newLobby(t *testing.T) (GameUseCase, *domain.Game) {
 	t.Helper()
-	u := NewGameUseCase(repository.NewFilePackRepository("../pack/example"))
+	u := NewGameUseCase(repository.NewFilePackRepository("../../packs"))
 	g, err := u.CreateGame("halloween", "host-session")
 	if err != nil {
 		t.Fatalf("CreateGame() error = %v", err)
@@ -116,7 +116,7 @@ func TestSetAvatar_UpdatesPlayersOfSession(t *testing.T) {
 }
 
 func TestJoinGame_EmptyCodeJoinsCurrentGame(t *testing.T) {
-	u := NewGameUseCase(repository.NewFilePackRepository("../pack/example"))
+	u := NewGameUseCase(repository.NewFilePackRepository("../../packs"))
 
 	if _, _, err := u.JoinGame("", domain.RolePlayer, "Петя", "phone"); err != ErrNoGame {
 		t.Fatalf("before any game: err = %v, want ErrNoGame", err)

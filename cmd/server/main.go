@@ -18,7 +18,7 @@ import (
 )
 
 func main() {
-	packs := repository.NewFilePackRepository("internal/pack/example")
+	packs := repository.NewFilePackRepository("packs")
 	// Реакции ведущего хранятся на диске, чтобы пережить перезапуск.
 	reactions, err := reaction.Open(reactionsDir)
 	if err != nil {
@@ -36,7 +36,7 @@ func main() {
 	mux.Handle("/reactions/", ws.NewReactionsHandler(hub, reactions))
 	mux.HandleFunc("/join-info", joinInfo)
 	mux.HandleFunc("/join-qr.png", joinQR)
-	mux.Handle("/media/", http.StripPrefix("/media/", http.FileServer(http.Dir("internal/pack/example"))))
+	mux.Handle("/media/", http.StripPrefix("/media/", http.FileServer(http.Dir("packs"))))
 	mux.Handle("/", noCache(http.FileServer(http.Dir("web"))))
 
 	for _, u := range playerURLs() {

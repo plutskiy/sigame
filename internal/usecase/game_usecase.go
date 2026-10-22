@@ -54,6 +54,9 @@ type GameUseCase interface {
 	SelectQuestion(gameID string, ref domain.QuestionRef) (*domain.Game, error)
 	Buzz(gameID, playerID string) (*domain.Game, error)
 	Judge(gameID string, correct bool) (*domain.Game, error)
+	// CloseQuestion — ведущий закрывает вопрос «угадай по аудио» после
+	// видео-раскрытия (StateQuestionRevealed).
+	CloseQuestion(gameID string) (*domain.Game, error)
 	// Bid — ставка в вопросе-аукционе: один раз и вслепую, от номинала до
 	// очков игрока. Когда все участники сходили, ставки вскрываются.
 	Bid(gameID, playerID string, amount int) (*domain.Game, error)
@@ -1006,11 +1009,20 @@ func (u *gameUseCase) Judge(gameID string, correct bool) (*domain.Game, error) {
 	if q.Type == pack.QuestionStake {
 		amount = g.WinningBid
 	}
+	// «Угадай по аудио» — вопрос с двойными очками: вдвое больше и при верном
+	// ответе, и при ошибке.
+	if q.Type == pack.QuestionAudioGuess {
+		amount *= 2
+	}
 
 	if correct {
 		player.Score += amount
 		bumpStreak(g, player)
 		g.CurrentPickerID = player.ID
+		if q.Type == pack.QuestionAudioGuess {
+			g.State = domain.StateQuestionRevealed
+			return g, nil
+		}
 		u.closeQuestion(g, ref)
 		return g, nil
 	}
@@ -1030,10 +1042,31 @@ func (u *gameUseCase) Judge(gameID string, correct bool) (*domain.Game, error) {
 	g.Buzz = nil
 
 	if u.allPlayersLockedOut(g) {
-		u.closeQuestion(g, ref)
+		if q.Type == pack.QuestionAudioGuess {
+			g.State = domain.StateQuestionRevealed
+		} else {
+			u.closeQuestion(g, ref)
+		}
 	} else {
 		g.State = domain.StateQuestionShown
 	}
+	return g, nil
+}
+
+// CloseQuestion — ведущий закрывает вопрос «угадай по аудио» после того, как
+// досмотрел видео-раскрытие (StateQuestionRevealed).
+func (u *gameUseCase) CloseQuestion(gameID string) (*domain.Game, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	g, err := u.findByIDLocked(gameID)
+	if err != nil {
+		return nil, err
+	}
+	if g.State != domain.StateQuestionRevealed {
+		return nil, fmt.Errorf("game %s question is not revealed", gameID)
+	}
+	u.closeQuestion(g, *g.Current)
 	return g, nil
 }
 

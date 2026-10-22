@@ -10,7 +10,7 @@ import (
 
 // Торги вслепую: до вскрытия сумму ставки видят только сам игрок и ведущий.
 func TestBuildView_HidesOtherBids(t *testing.T) {
-	u := usecase.NewGameUseCase(repository.NewFilePackRepository("../../pack/example"))
+	u := usecase.NewGameUseCase(repository.NewFilePackRepository("../../../packs"))
 	g, err := u.CreateGame("halloween", "host")
 	if err != nil {
 		t.Fatal(err)
@@ -59,7 +59,7 @@ func TestBuildView_HidesOtherBids(t *testing.T) {
 
 // Вопрос для всех: чужой ответ не виден, пока ведущий его не открыл.
 func TestBuildView_HidesAnswersUntilShown(t *testing.T) {
-	u := usecase.NewGameUseCase(repository.NewFilePackRepository("../../pack/example"))
+	u := usecase.NewGameUseCase(repository.NewFilePackRepository("../../../packs"))
 	g, _ := u.CreateGame("halloween", "host")
 	p1, _, _ := u.JoinGame(g.Code, domain.RolePlayer, "Петя", "s1")
 	p2, _, _ := u.JoinGame(g.Code, domain.RolePlayer, "Вася", "s2")

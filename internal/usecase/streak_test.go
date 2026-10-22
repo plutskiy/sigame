@@ -55,7 +55,7 @@ func TestStreak_ResetsOnWrongAnswer(t *testing.T) {
 }
 
 func TestStake_NoPlayersClosesQuestionInsteadOfPanicking(t *testing.T) {
-	u := NewGameUseCase(repository.NewFilePackRepository("../pack/example"))
+	u := NewGameUseCase(repository.NewFilePackRepository("../../packs"))
 	g, err := u.CreateGame("halloween", "host-session")
 	if err != nil {
 		t.Fatal(err)

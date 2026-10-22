@@ -64,6 +64,7 @@
     let ws;
     let shownKey = null;     // какой вопрос (или табло) сейчас нарисован
     let revealedKey = null;  // для какого вопроса уже показан текст (после торгов/секрета)
+    let videoRevealedKey = null; // для какого вопроса уже показано видео («угадай по аудио»)
     let casino = null;       // автомат вопроса-казино, пока он на табло
     let pull = null;         // карточки вопроса-крутки, пока они на табло
     let splashFor = null;    // для кого показана плашка «Отвечает…»
@@ -223,18 +224,22 @@
         }
         pull = null;
         const revealed = g.state !== "bidding" && g.state !== "secret_picking";
-        if (key !== shownKey || (revealed && revealedKey !== key)) {
+        const videoRevealed = g.state === "question_revealed";
+        const audioOnly = g.current.type === "audio_guess" && !videoRevealed;
+        if (key !== shownKey || (revealed && revealedKey !== key) || (videoRevealed && videoRevealedKey !== key)) {
           shownKey = key;
           if (revealed) revealedKey = key;
+          if (videoRevealed) videoRevealedKey = key;
           const body = g.state === "bidding" ? `<div class="scene scene-text">Торги вслепую! У каждого — одна ставка</div>`
             : g.state === "secret_picking" ? `<div class="scene scene-text">Секрет! Ведущий выбирает получателя…</div>`
-            : readingScenesHtml(g.current.scenes);
+            : readingScenesHtml(g.current.scenes, audioOnly);
           el.innerHTML = `<div class="question">
             <div class="question-price"><span class="plate">${g.current.price}</span></div>
             ${body}
           </div>`;
         }
         el.classList.toggle("paused", g.state === "answering");
+        if (audioOnly) pauseWhileAnswering(el, g.state === "answering");
         renderAllFeed(el, g);
         return;
       }

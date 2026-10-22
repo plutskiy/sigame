@@ -50,6 +50,10 @@ const (
 	StateAllWriting GameState = "all_writing"
 	// StateAllReveal — ведущий по очереди открывает ответы на табло и судит.
 	StateAllReveal GameState = "all_reveal"
+	// StateQuestionRevealed — вопрос «угадай по аудио» отсужен (или все
+	// заблокированы), но ещё не закрыт: ведущему и табло показывают видео
+	// с картинкой вместо звука, ведущий закрывает вопрос сам, досмотрев его.
+	StateQuestionRevealed GameState = "question_revealed"
 )
 
 type Role string

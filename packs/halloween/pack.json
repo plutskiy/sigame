@@ -87,6 +87,51 @@
               "answer": "Три"
             }
           ]
+        },
+        {
+          "name": "Угадай по аудио",
+          "questions": [
+            {
+              "price": 100,
+              "type": "audio_guess",
+              "scenes": [
+                { "type": "video", "content": "media/DubTogether_Время Жрать Сгущёнку_version.mp4" }
+              ],
+              "answer": "Время жрать сгущёнку"
+            },
+            {
+              "price": 200,
+              "type": "audio_guess",
+              "scenes": [
+                { "type": "video", "content": "media/DubTogether_Пингвины в Самолёте_version.mp4" }
+              ],
+              "answer": "Пингвины в самолёте"
+            },
+            {
+              "price": 300,
+              "type": "audio_guess",
+              "scenes": [
+                { "type": "video", "content": "media/DubTogether_Щас бы гидры поюзать_version.mp4" }
+              ],
+              "answer": "Щас бы гидры поюзать"
+            },
+            {
+              "price": 400,
+              "type": "audio_guess",
+              "scenes": [
+                { "type": "video", "content": "media/DubTogether_маму эрена съел титан_version.mp4" }
+              ],
+              "answer": "Маму Эрена съел титан"
+            },
+            {
+              "price": 500,
+              "type": "audio_guess",
+              "scenes": [
+                { "type": "video", "content": "media/DubTogether_arcane prison scene_версия.mp4" }
+              ],
+              "answer": "Arcane (тюремная сцена)"
+            }
+          ]
         }
       ]
     }

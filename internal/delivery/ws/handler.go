@@ -317,6 +317,17 @@ func (h *Handler) handle(c *Client, msgType string, raw []byte) error {
 		h.hub.Broadcast(g)
 		return nil
 
+	case "close_question":
+		if c.role != domain.RoleHost {
+			return errors.New("закрыть вопрос может только ведущий")
+		}
+		g, err := h.hub.games.CloseQuestion(c.gameID)
+		if err != nil {
+			return err
+		}
+		h.hub.Broadcast(g)
+		return nil
+
 	case "assign_secret":
 		var m assignSecretMsg
 		if err := json.Unmarshal(raw, &m); err != nil {
