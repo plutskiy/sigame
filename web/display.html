@@ -80,7 +80,10 @@
     // Кода игры нет: табло подключается к текущей игре, как только ведущий
     // её создаст, и само ждёт, если её ещё нет.
     function connect() {
-      ws = connectGame({ onState, onError, onOpen: (api) => api.join("", "display", "") });
+      ws = connectGame({
+        onState, onError, onOpen: (api) => api.join("", "display", ""),
+        onMediaSync: (playing, time) => applyMediaSync(document.getElementById("stage"), playing, time),
+      });
     }
 
     function onError(msg) {

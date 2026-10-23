@@ -55,6 +55,19 @@ type assignSecretMsg struct {
 	PlayerID string `json:"playerId"`
 }
 
+// mediaSyncMsg — ведущий перемотал, поставил на паузу или запустил
+// видео/аудио вопроса на своём экране; передаётся дальше на табло.
+type mediaSyncMsg struct {
+	Playing bool    `json:"playing"`
+	Time    float64 `json:"time"`
+}
+
+type mediaSyncOutMsg struct {
+	Type    string  `json:"type"`
+	Playing bool    `json:"playing"`
+	Time    float64 `json:"time"`
+}
+
 // stateMsg — исходящее сообщение с актуальным снимком игры, рассылается
 // каждому клиенту индивидуально (вид зависит от его роли, см. view.go).
 type stateMsg struct {

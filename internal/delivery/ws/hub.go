@@ -109,6 +109,28 @@ func (h *Hub) Broadcast(g *domain.Game) {
 	}
 }
 
+// BroadcastMediaSync передаёт табло текущее положение видео/аудио вопроса
+// у ведущего (играет/на паузе и секунда), минуя снимок игры — это сугубо
+// событие плеера, а не изменение состояния игры.
+func (h *Hub) BroadcastMediaSync(gameID string, playing bool, timeSec float64) {
+	data, err := json.Marshal(mediaSyncOutMsg{Type: "media_sync", Playing: playing, Time: timeSec})
+	if err != nil {
+		log.Printf("marshal media sync: %v", err)
+		return
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for c := range h.clients[gameID] {
+		if c.role != domain.RoleDisplay {
+			continue
+		}
+		select {
+		case c.send <- data:
+		default:
+		}
+	}
+}
+
 // NotifyAll шлёт всем подключённым клиентам всех игр короткое сообщение
 // {"type": msgType} — например, что список реакций изменился.
 func (h *Hub) NotifyAll(msgType string) {

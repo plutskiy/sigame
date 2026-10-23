@@ -291,6 +291,7 @@
           <div id="scenes">${scenes}</div>
           <div id="controls"></div>
         </div>`;
+        hostMediaSync(el);
       } else {
         el.querySelector(".caption").textContent = caption;
         if (revealed && revealedKey !== key) {
@@ -298,6 +299,7 @@
           revealedKey = key;
           const scenes = g.current.scenes && g.current.scenes.length ? readingScenesHtml(g.current.scenes, false) : "";
           el.querySelector("#scenes").innerHTML = scenes;
+          hostMediaSync(el);
         }
       }
       el.classList.toggle("paused", g.state === "answering");

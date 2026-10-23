@@ -369,6 +369,17 @@ func (h *Handler) handle(c *Client, msgType string, raw []byte) error {
 		h.hub.Broadcast(g)
 		return nil
 
+	case "media_sync":
+		if c.role != domain.RoleHost {
+			return errors.New("синхронизировать видео может только ведущий")
+		}
+		var m mediaSyncMsg
+		if err := json.Unmarshal(raw, &m); err != nil {
+			return err
+		}
+		h.hub.BroadcastMediaSync(c.gameID, m.Playing, m.Time)
+		return nil
+
 	case "assign_secret":
 		var m assignSecretMsg
 		if err := json.Unmarshal(raw, &m); err != nil {

@@ -3,7 +3,7 @@
 // onOpen(api) — при каждом (пере)подключении: там клиент заново входит в игру.
 // Сервер узнаёт устройство по сессионной cookie, поэтому после обрыва связи
 // или перезагрузки страницы игрок возвращается в игру тем же игроком.
-function connectGame({ onState, onError, onOpen }) {
+function connectGame({ onState, onError, onOpen, onMediaSync }) {
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
   let socket = null;
   let stopped = false;
@@ -17,6 +17,7 @@ function connectGame({ onState, onError, onOpen }) {
       if (msg.type === "state") onState(msg.game);
       else if (msg.type === "error") onError(msg.message);
       else if (msg.type === "reactions") loadReactions();
+      else if (msg.type === "media_sync" && onMediaSync) onMediaSync(msg.playing, msg.time);
     };
     socket.onclose = () => {
       if (stopped) return;
@@ -45,6 +46,7 @@ function connectGame({ onState, onError, onOpen }) {
     passBid: () => send({ type: "pass_bid" }),
     closeBidding: () => send({ type: "close_bidding" }),
     assignSecret: (playerId) => send({ type: "assign_secret", playerId }),
+    mediaSync: (playing, time) => send({ type: "media_sync", playing, time }),
     emote: (emote) => send({ type: "emote", emote }),
     casinoAccept: () => send({ type: "casino_accept" }),
     casinoDecline: () => send({ type: "casino_decline" }),
@@ -105,6 +107,26 @@ function pauseWhileAnswering(container, answering) {
   if (!el) return;
   if (answering) el.pause();
   else if (el.paused) el.play().catch(() => {});
+}
+
+// Ведущий перемотал, поставил на паузу или запустил видео/аудио вопроса на
+// своём экране — рассылаем табло ту же позицию, чтобы оно повторило перемотку.
+function hostMediaSync(container) {
+  const el = container.querySelector("#scenes video.scene, #scenes audio.scene-audio");
+  if (!el) return;
+  const send = () => ws.mediaSync(!el.paused, el.currentTime);
+  el.addEventListener("play", send);
+  el.addEventListener("pause", send);
+  el.addEventListener("seeked", send);
+}
+
+// Табло применяет пришедшую от ведущего позицию к своему видео/аудио вопроса.
+function applyMediaSync(container, playing, time) {
+  const el = container.querySelector("video.scene, audio.scene");
+  if (!el) return;
+  if (Math.abs(el.currentTime - time) > 0.4) el.currentTime = time;
+  if (playing) el.play().catch(() => {});
+  else el.pause();
 }
 
 function escapeHtml(s) {

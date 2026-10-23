@@ -132,6 +132,51 @@
               "answer": "Arcane (тюремная сцена)"
             }
           ]
+        },
+        {
+          "name": "Лего фильм",
+          "questions": [
+            {
+              "price": 200,
+              "scenes": [
+                { "type": "image", "content": "media/10316_alt16.jpg" },
+                { "type": "text", "content": "По мотивам какого фильма создан этот набор LEGO?" }
+              ],
+              "answer": "Властелин колец"
+            },
+            {
+              "price": 200,
+              "scenes": [
+                { "type": "image", "content": "media/55fff77f-6f7b-4dd1-9eb4-5b9156febd87-original-0x0.webp" },
+                { "type": "text", "content": "По мотивам какого фильма создан этот набор LEGO?" }
+              ],
+              "answer": "Сумерки"
+            },
+            {
+              "price": 200,
+              "scenes": [
+                { "type": "image", "content": "media/76419.jpg" },
+                { "type": "text", "content": "По мотивам какого фильма создан этот набор LEGO?" }
+              ],
+              "answer": "Гарри Поттер"
+            },
+            {
+              "price": 200,
+              "scenes": [
+                { "type": "image", "content": "media/c7f2caf9-b0f8-49b9-8693-48a910805eb1-resize-1200x675.webp" },
+                { "type": "text", "content": "По мотивам какого фильма создан этот набор LEGO?" }
+              ],
+              "answer": "Кошмар перед Рождеством"
+            },
+            {
+              "price": 200,
+              "scenes": [
+                { "type": "image", "content": "media/light-kit-lego-ghostbusters-firehouse-headquarters-75827-1.webp" },
+                { "type": "text", "content": "По мотивам какого фильма создан этот набор LEGO?" }
+              ],
+              "answer": "Охотники за привидениями"
+            }
+          ]
         }
       ]
     }
