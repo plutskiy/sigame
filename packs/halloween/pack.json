@@ -267,6 +267,51 @@
               "answer": "«Дом восковых фигур» (2005). Его снял не Тим Бёртон."
             }
           ]
+        },
+        {
+          "name": "ЧЗХ",
+          "questions": [
+            {
+              "price": 200,
+              "scenes": [
+                { "type": "image", "content": "media/22f1bcb4c8aa99d749e776ad05108965.jpg" },
+                { "type": "text", "content": "Кто изображён на фотографии?" }
+              ],
+              "answer": "Улиткот"
+            },
+            {
+              "price": 400,
+              "scenes": [
+                { "type": "image", "content": "media/8ad1b682af9f4ea86006f943e3b5685e.jpg" },
+                { "type": "text", "content": "Кто изображён на фотографии?" }
+              ],
+              "answer": "Совазайчик"
+            },
+            {
+              "price": 600,
+              "scenes": [
+                { "type": "image", "content": "media/049bfef767f3505684a03bfde8efa936.jpg" },
+                { "type": "text", "content": "Кто изображён на фотографии?" }
+              ],
+              "answer": "Слонопчела"
+            },
+            {
+              "price": 800,
+              "scenes": [
+                { "type": "image", "content": "media/085fbf7f524102228f72e40ccb08198a.jpg" },
+                { "type": "text", "content": "Кто изображён на фотографии?" }
+              ],
+              "answer": "Слономыш"
+            },
+            {
+              "price": 1000,
+              "scenes": [
+                { "type": "image", "content": "media/2862a767f4e0b12a7e76c57f054ed822.jpg" },
+                { "type": "text", "content": "Кто изображён на фотографии?" }
+              ],
+              "answer": "Гигаеж"
+            }
+          ]
         }
       ]
     }
