@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"time"
 
 	"github.com/gorilla/websocket"
 
@@ -17,6 +18,18 @@ var upgrader = websocket.Upgrader{
 	// Локальный сервер для игры в одной сети — любой источник допустим.
 	CheckOrigin: func(r *http.Request) bool { return true },
 }
+
+// pongWait — сколько ждём ответный pong или любое сообщение от клиента,
+// прежде чем считать соединение мёртвым. pingPeriod — как часто пингуем,
+// с запасом, чтобы pong успел дойти до истечения pongWait. Без этого
+// подвисшее соединение (отвалившийся Wi-Fi у табло/телефона) не детектится:
+// ReadMessage блокируется бесконечно, клиент остаётся в Hub зарегистрированным,
+// но больше никогда не получает ни снимки игры, ни media_sync.
+const (
+	pongWait   = 60 * time.Second
+	pingPeriod = pongWait * 9 / 10
+	writeWait  = 10 * time.Second
+)
 
 // Handler отдаёт HTTP-хендлер для апгрейда соединения до WebSocket.
 // Привязка к конкретной игре и роли происходит первым сообщением клиента
@@ -45,6 +58,11 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if sid, fromCookie := session.FromRequest(r); fromCookie {
 		c.sessionID = sid
 	}
+	conn.SetReadDeadline(time.Now().Add(pongWait))
+	conn.SetPongHandler(func(string) error {
+		conn.SetReadDeadline(time.Now().Add(pongWait))
+		return nil
+	})
 	go c.writePump()
 	h.readPump(c)
 }
@@ -409,10 +427,31 @@ func (h *Handler) markDisconnected(c *Client) {
 	}
 }
 
+// writePump — при ошибке записи или неотвеченном ping закрывает соединение,
+// а не просто завершает горутину: иначе readPump мог бы блокироваться на
+// чтении сколько угодно, не замечая, что отправка клиенту уже не работает,
+// и клиент оставался бы зарегистрированным в Hub как живой навсегда.
 func (c *Client) writePump() {
-	for data := range c.send {
-		if err := c.conn.WriteMessage(websocket.TextMessage, data); err != nil {
-			return
+	ticker := time.NewTicker(pingPeriod)
+	defer func() {
+		ticker.Stop()
+		c.conn.Close()
+	}()
+	for {
+		select {
+		case data, ok := <-c.send:
+			if !ok {
+				return
+			}
+			c.conn.SetWriteDeadline(time.Now().Add(writeWait))
+			if err := c.conn.WriteMessage(websocket.TextMessage, data); err != nil {
+				return
+			}
+		case <-ticker.C:
+			c.conn.SetWriteDeadline(time.Now().Add(writeWait))
+			if err := c.conn.WriteMessage(websocket.PingMessage, nil); err != nil {
+				return
+			}
 		}
 	}
 }

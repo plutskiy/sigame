@@ -81,10 +81,19 @@ const savedGame = {
 
 // audioOnly — для вопроса «угадай по аудио» (QuestionAudioGuess): пока он не
 // раскрыт, video-сцена играет только звуком, картинка показывается после.
+// Контент сцены вроде «🦇🧛🏰» — без единой буквы или цифры, значит это
+// эмодзи-ребус, и его стоит показать крупнее, чем обычный текст вопроса.
+const EMOJI_ONLY_RE = /^[^\p{L}\p{N}]+$/u;
+function isEmojiOnly(text) {
+  return EMOJI_ONLY_RE.test(text.trim());
+}
+
 function sceneHtml(scene, audioOnly) {
   switch (scene.type) {
-    case "text":
-      return `<div class="scene scene-text">${escapeHtml(scene.content)}</div>`;
+    case "text": {
+      const cls = isEmojiOnly(scene.content) ? "scene scene-text scene-emoji" : "scene scene-text";
+      return `<div class="${cls}">${escapeHtml(scene.content)}</div>`;
+    }
     case "image":
       return `<img class="scene scene-image" src="${encodeURI(scene.content)}">`;
     case "audio":
@@ -107,6 +116,19 @@ function pauseWhileAnswering(container, answering) {
   if (!el) return;
   if (answering) el.pause();
   else if (el.paused) el.play().catch(() => {});
+}
+
+// Останавливает и отвязывает video/audio перед тем, как их заменит новая
+// разметка вопроса — иначе браузер держит их сетевые соединения открытыми
+// (буферизация и autoplay не прерываются сборщиком мусора сразу), и после
+// нескольких вопросов с медиа подряд упирается в лимит соединений к серверу,
+// из-за чего следующая картинка/видео перестаёт загружаться.
+function releaseMedia(container) {
+  container.querySelectorAll("video, audio").forEach(el => {
+    el.pause();
+    el.removeAttribute("src");
+    el.load();
+  });
 }
 
 // Ведущий перемотал, поставил на паузу или запустил видео/аудио вопроса на
@@ -404,6 +426,7 @@ function readingScenesHtml(scenes, audioOnly) {
     if (s.type !== "text") return sceneHtml(s, audioOnly);
     const letters = Array.from(s.content).map(ch =>
       `<span style="--i:${offset++}">${escapeHtml(ch)}</span>`).join("");
-    return `<div class="scene scene-text rd" style="--step:${READ_MS_PER_CHAR}ms">${letters}</div>`;
+    const cls = isEmojiOnly(s.content) ? "scene scene-text scene-emoji rd" : "scene scene-text rd";
+    return `<div class="${cls}" style="--step:${READ_MS_PER_CHAR}ms">${letters}</div>`;
   }).join("");
 }

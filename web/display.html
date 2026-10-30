@@ -27,6 +27,10 @@
   #stage .casino, #stage .pull { justify-content: center; }
   .question-price { font-size: clamp(22px, 3vw, 44px); }
   .scene-text { font-size: clamp(24px, 4vw, 64px); max-width: 1400px; }
+  .scene-emoji { font-size: clamp(60px, 12vw, 200px); line-height: 1.1; }
+  #arena.answering .scene-emoji { font-size: clamp(44px, 8vw, 130px); }
+  #stage.all-reveal .scene-emoji { font-size: clamp(36px, 6vw, 100px); }
+  .question.has-media .scene-emoji { font-size: clamp(44px, 8vw, 130px); }
   img.scene, video.scene { border: 6px solid var(--paper-300); outline: 2px solid #000; box-shadow: var(--shadow-hard); filter: contrast(1.05) saturate(.9); }
   /* Картинка и видео занимают всё место между ценой и игроками (размер кадра считает media.js). */
   .question.has-media { padding: 0 1vw 4px; gap: 10px; }
@@ -264,6 +268,7 @@
         if (g.state === "casino_offer" || g.state === "casino") {
           if (!casino || shownKey !== key) {
             shownKey = key;
+            releaseMedia(el);
             el.innerHTML = "";
             casino = new CasinoMachine(el, "display");
           }
@@ -276,6 +281,7 @@
         if (g.state === "pull_offer" || g.state === "pull") {
           if (!pull || shownKey !== key) {
             shownKey = key;
+            releaseMedia(el);
             el.innerHTML = "";
             pull = new PullDeck(el, "display");
           }
@@ -294,6 +300,7 @@
           const body = g.state === "bidding" ? `<div class="scene scene-text">Торги вслепую! У каждого — одна ставка</div>`
             : g.state === "secret_picking" ? `<div class="scene scene-text">Секрет! Ведущий выбирает получателя…</div>`
             : readingScenesHtml(g.current.scenes, audioOnly);
+          releaseMedia(el);
           el.innerHTML = `<div class="question">
             <div class="question-price"><span class="plate">${g.current.price}</span></div>
             ${body}
@@ -309,6 +316,7 @@
       casino = null;
       pull = null;
       el.classList.remove("paused");
+      releaseMedia(el);
       el.innerHTML = g.round ? boardHtml(g, false) : lobbyHtml(g);
     }
 
