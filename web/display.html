@@ -91,6 +91,8 @@
         shownKey = null;
         renderSplash(null);
         syncPause(null);
+        stopIntro();
+        introRound = null;
         document.getElementById("stage").innerHTML = lobbyHtml(null);
         document.getElementById("players").innerHTML = "";
         clearTimeout(retryTimer);
@@ -116,8 +118,56 @@
       }
     }
 
+    // ---------- Заставка раунда: название, затем темы лентой, как в SIGame ----------
+    // Играет на табло, когда открывается свежий раунд (ни один вопрос ещё не
+    // сыгран). Ведущий выбрал вопрос раньше конца — заставка сразу уходит.
+    const INTRO_TITLE_MS = 1600, INTRO_THEME_MS = 1150, INTRO_OUT_MS = 700;
+    let introRound = null, introTimers = [];
+    function roundIntro(g) {
+      const el = document.getElementById("roundIntro");
+      if (g.current || g.state !== "round_board") { if (el) stopIntro(); return; }
+      if (!g.round || introRound === g.currentRound) return;
+      introRound = g.currentRound;
+      const fresh = g.round.themes.every(t => t.questions.every(q => !q.asked));
+      if (!fresh) return;
+      stopIntro();
+      const themes = g.round.themes;
+      const box = document.createElement("div");
+      box.id = "roundIntro";
+      box.setAttribute("role", "status");
+      box.innerHTML = `<div class="intro-title">
+          <div class="kicker">${g.packName ? escapeHtml(g.packName) : "Своя игра"}</div>
+          <h1>${escapeHtml(g.round.name)}</h1>
+          <div class="intro-sub">Темы раунда</div>
+        </div>
+        <div class="intro-reel" style="--n:${themes.length}"><div class="intro-track">
+          ${themes.map((t, i) => `<div class="intro-theme cat-${i % 5}"><span class="intro-num">${i + 1}</span>${escapeHtml(t.name)}</div>`).join("")}
+        </div></div>`;
+      document.body.appendChild(box);
+      if (window.noirSound) noirSound.play("roundStart");
+      const at = (ms, fn) => introTimers.push(setTimeout(fn, ms));
+      const track = box.querySelector(".intro-track");
+      const items = box.querySelectorAll(".intro-theme");
+      at(INTRO_TITLE_MS, () => box.classList.add("rolling"));
+      themes.forEach((_, i) => at(INTRO_TITLE_MS + i * INTRO_THEME_MS, () => {
+        track.style.setProperty("--at", i);
+        items.forEach((it, j) => it.classList.toggle("on", j === i));
+        if (window.noirSound) noirSound.play("theme");
+      }));
+      const end = INTRO_TITLE_MS + themes.length * INTRO_THEME_MS + 300;
+      at(end, () => box.classList.add("out"));
+      at(end + INTRO_OUT_MS, stopIntro);
+    }
+    function stopIntro() {
+      introTimers.forEach(clearTimeout);
+      introTimers = [];
+      const el = document.getElementById("roundIntro");
+      if (el) el.remove();
+    }
+
     function onState(g) {
       document.getElementById("err").textContent = "";
+      roundIntro(g);
       judgeSound(g);
       // Музыка — всегда, кроме открытого вопроса (казино, крутка, торги — тоже вопрос).
       noirMusic.set(!g.current);

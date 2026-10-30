@@ -1157,6 +1157,63 @@ body > .sound-unlock { bottom: 58px; }
   .radio-eq { height: 12cqh; }
 }
 
+/* Заставка раунда (табло): название раунда, потом темы по одной проезжают
+   через центр ленты, текущая — крупно и в цвете своей категории. */
+#roundIntro {
+  position: fixed; inset: 0; z-index: 65; overflow: hidden;
+  display: grid; place-items: center;
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(255, 117, 24, .14), transparent 60%),
+    linear-gradient(180deg, #0b0d14, #06070b);
+  animation: pause-in 300ms ease-out;
+}
+#roundIntro.out { opacity: 0; transition: opacity 700ms ease-in; }
+.intro-title { grid-area: 1 / 1; text-align: center; animation: intro-title-in 650ms cubic-bezier(.2, 1.4, .4, 1); }
+.intro-title h1 {
+  margin: 8px 0; font-family: var(--font-display); color: var(--cream);
+  font-size: clamp(56px, 11vw, 200px); line-height: 1; text-shadow: 6px 6px 0 #000, 0 0 50px rgba(255, 117, 24, .35);
+}
+.intro-title .kicker { color: var(--pumpkin); font-size: clamp(14px, 1.6vw, 26px); }
+.intro-sub { font-family: var(--font-label); color: var(--gold); letter-spacing: .2em; text-transform: uppercase; font-size: clamp(16px, 2vw, 32px); }
+#roundIntro.rolling .intro-title { transform: translateY(-38vh) scale(.42); opacity: .9; transition: transform 600ms cubic-bezier(.5, 0, .2, 1); }
+#roundIntro.rolling .intro-sub { opacity: 0; transition: opacity 200ms; }
+@keyframes intro-title-in { from { transform: scale(1.6); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Лента: высота строки --row, текущая тема (--at) стоит по центру экрана. */
+.intro-reel {
+  --row: clamp(70px, 14vh, 150px);
+  grid-area: 1 / 1; width: min(92vw, 1300px); height: 100vh; position: relative;
+  opacity: 0; pointer-events: none;
+  -webkit-mask-image: linear-gradient(transparent 12%, #000 35%, #000 65%, transparent 88%);
+  mask-image: linear-gradient(transparent 12%, #000 35%, #000 65%, transparent 88%);
+}
+#roundIntro.rolling .intro-reel { opacity: 1; transition: opacity 300ms; }
+.intro-track {
+  --at: -1;
+  position: absolute; left: 0; right: 0; top: calc(50vh - var(--row) / 2 + 4vh);
+  transform: translateY(calc(var(--at) * var(--row) * -1));
+  transition: transform 700ms cubic-bezier(.6, -0.15, .25, 1.15);
+}
+.intro-theme {
+  height: var(--row); box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: .6em;
+  font-family: var(--font-label); font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
+  font-size: clamp(26px, 5vh, 60px); line-height: 1.05; text-align: center; color: var(--muted);
+  transform: scale(.7); opacity: .45; transition: transform 500ms, opacity 500ms, color 500ms;
+}
+.intro-theme .intro-num {
+  display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; font-size: .7em;
+  background: var(--cat, var(--gold)); color: var(--paper-ink); box-shadow: 3px 3px 0 #000; text-shadow: none;
+}
+.intro-theme.cat-0 { --cat: var(--amber); }
+.intro-theme.cat-1 { --cat: var(--teal); }
+.intro-theme.cat-2 { --cat: var(--magenta); }
+.intro-theme.cat-3 { --cat: var(--indigo); }
+.intro-theme.cat-4 { --cat: var(--vermilion); }
+.intro-theme.on {
+  transform: scale(1.15); opacity: 1; color: var(--cream);
+  text-shadow: 4px 4px 0 #000, 0 0 28px color-mix(in srgb, var(--cat) 60%, transparent);
+}
+
 /* Пауза — весь экран темнеет, по центру крупная надпись. */
 #pauseOverlay {
   position: fixed; inset: 0; z-index: 70;
