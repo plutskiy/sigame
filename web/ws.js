@@ -300,7 +300,7 @@ function playersHtml(g) {
     return `<div class="${cls}">
       ${chat}
       ${avatarHtml(p)}
-      <div class="pcard-name">${escapeHtml(p.name)}</div>
+      <div class="pcard-name"><span>${escapeHtml(p.name)}</span></div>
       <div class="pcard-score${p.score < 0 ? " neg" : ""}">${p.score}</div>
       ${streakHtml(p, "card")}
       ${bid}
@@ -339,6 +339,36 @@ function streakHtml(p, where) {
 // Вызывать после вставки playersHtml в страницу.
 function syncTypingDots(root) {
   root.querySelectorAll(".chat-mini.typing i").forEach(d => d.getAnimations().forEach(a => { a.startTime = 0; }));
+}
+
+// Бегущая строка только для имён, которые не поместились в карточку игрока.
+// Привязываем анимацию к startTime = 0, чтобы перерисовки карточек не сбрасывали
+// её в начало, и пересчитываем при изменении ширины контейнера и загрузке шрифтов.
+function syncPlayerNames(root) {
+  if (!root) return;
+  if (!root._nameRO && typeof ResizeObserver === "function") {
+    root._nameRO = new ResizeObserver(() => syncPlayerNames(root));
+    root._nameRO.observe(root);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => syncPlayerNames(root));
+  }
+  root.querySelectorAll(".pcard-name").forEach(el => {
+    const span = el.firstElementChild;
+    if (!span) return;
+    const cs = getComputedStyle(el);
+    const avail = el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+    const overflow = Math.ceil(span.offsetWidth - avail);
+    if (overflow > 1) {
+      const dur = Math.max(4.5, +(overflow / 26 + 2.6).toFixed(2));
+      el.style.setProperty("--marquee-dist", -overflow + "px");
+      el.style.setProperty("--marquee-dur", dur + "s");
+      el.classList.add("is-marquee");
+      span.getAnimations().forEach(a => { a.startTime = 0; });
+    } else {
+      el.classList.remove("is-marquee");
+      el.style.removeProperty("--marquee-dist");
+      el.style.removeProperty("--marquee-dur");
+    }
+  });
 }
 
 // Какой статус пузырька каждого игрока уже показан: "вопрос:игрок" -> статус.

@@ -175,8 +175,10 @@
       document.body.classList.toggle("started", g.state !== "lobby");
       document.body.classList.toggle("finished", g.state === "finished");
       syncPause(g, () => ws.pause(false));
-      document.getElementById("players").innerHTML = playersHtml(g);
-      syncTypingDots(document.getElementById("players"));
+      const players = document.getElementById("players");
+      players.innerHTML = playersHtml(g);
+      syncTypingDots(players);
+      syncPlayerNames(players);
       renderScores(g);
       renderPlay(g);
     }

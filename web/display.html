@@ -10,13 +10,13 @@
   body { text-align: center; box-sizing: border-box; height: 100vh; height: 100dvh; padding: 14px 14px 10px; display: flex; flex-direction: column; gap: 14px; overflow: hidden; }
   #err:empty { display: none; }
   #arena { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
-  #stage { container: stage / size; flex: 1; min-height: 0; display: flex; align-items: stretch; justify-content: center; }
+  #stage { container: stage / size; flex: 1; min-height: 0; display: flex; align-items: stretch; justify-content: center; overflow: hidden; }
   #stage .board-wrap { width: 100%; height: 100%; padding-left: 8px; box-sizing: border-box; }
   .board-theme { font-size: clamp(13px, 1.9vw, 30px); }
   .board-cell { font-size: clamp(18px, 3.4vw, 60px); }
   .banner-title { font-size: clamp(22px, 2.4vw, 40px); }
 
-  .question { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 0 clamp(8px, 7vw, 140px); transition: padding-bottom var(--stamp); }
+  .question { flex: 1; width: 100%; min-width: 0; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 0 clamp(8px, 7vw, 140px); transition: padding-bottom var(--stamp); }
   /* Пока игрок отвечает, вопрос занимает верх, под ним — плашка «Отвечает…» (44% высоты). */
   #arena.answering #stage { flex: 0 0 56%; }
   #arena.answering .scene-text { font-size: clamp(20px, 3vw, 46px); }
@@ -36,18 +36,43 @@
   .question.has-media { padding: 0 1vw 4px; gap: 10px; }
   .question.has-media .question-price { font-size: clamp(18px, 2.2vw, 34px); }
   .question.has-media .scene-text { font-size: clamp(20px, 3vw, 48px); }
-  .scene-media { flex: 1 1 0; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
-  .scene-media img.scene, .scene-media video.scene { max-width: none; max-height: none; display: block; box-sizing: border-box; object-fit: contain; background: #000; }
+  .scene-media { flex: 1 1 0; min-width: 0; min-height: 0; width: 100%; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+  .scene-media img.scene, .scene-media video.scene { max-width: 100%; max-height: 100%; display: block; box-sizing: border-box; object-fit: contain; background: #000; }
 
   /* Нижняя строка с игроками; по бокам оставляем место зомби и вампиру. */
-  #players { flex: 0 0 auto; padding: 12px clamp(0px, 11vw, 180px) 0; flex-wrap: nowrap; overflow-x: auto; overflow-y: visible; }
+  #players {
+    flex: 0 0 auto; width: 100%; box-sizing: border-box;
+    padding: 16px clamp(12px, 13.5vw, 196px) 6px;
+    gap: 10px;
+    flex-wrap: nowrap; justify-content: safe center; align-items: flex-start;
+    overflow-x: auto; scrollbar-width: none;
+  }
+  #players::-webkit-scrollbar { display: none; }
+  #players .pcard {
+    flex: 1 1 0; width: auto; max-width: 140px; min-width: 64px;
+    box-sizing: border-box; container-type: inline-size;
+  }
+  #players:has(.pcard:nth-child(13)) {
+    flex-wrap: wrap;
+    flex-wrap: balance;
+    row-gap: 16px;
+    overflow-x: visible;
+  }
+  #players:has(.pcard:nth-child(13)) .pcard {
+    flex: 0 1 clamp(68px, 6.5vw, 96px);
+    max-width: 96px;
+  }
+  #players .pcard-name { font-size: clamp(11px, 14cqi, 17px); }
+  #players .pcard-score { font-size: clamp(13px, 18cqi, 20px); }
   @media (min-width: 1200px) {
-    .pcard { width: 168px; }
-    .pcard-name { font-size: 19px; }
-    .pcard-score { font-size: 24px; }
+    #players .pcard { max-width: 168px; }
+    #players:has(.pcard:nth-child(13)) .pcard { max-width: 96px; }
+    #players .pcard-name { font-size: clamp(12px, 14cqi, 19px); }
+    #players .pcard-score { font-size: clamp(14px, 18cqi, 24px); }
   }
   @media (max-width: 600px) {
-    #players { padding: 12px 4px 0; justify-content: flex-start; }
+    #players { padding: 14px 4px 6px; justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; }
+    #players .pcard, #players:has(.pcard:nth-child(13)) .pcard { flex: 0 0 92px; max-width: 92px; min-width: 92px; }
     .board-theme { font-size: 11px; }
   }
 </style>
@@ -178,8 +203,10 @@
       renderStage(g);
       renderAuction(g);
       renderSplash(g);
-      document.getElementById("players").innerHTML = playersHtml(g);
-      syncTypingDots(document.getElementById("players"));
+      const players = document.getElementById("players");
+      players.innerHTML = playersHtml(g);
+      syncTypingDots(players);
+      syncPlayerNames(players);
       syncPause(g);
     }
 

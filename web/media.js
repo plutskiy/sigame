@@ -16,11 +16,12 @@
     const w = el.naturalWidth || el.videoWidth, h = el.naturalHeight || el.videoHeight;
     if (!w || !h) return;
     const frame = 2 * (parseFloat(getComputedStyle(el).borderLeftWidth) || 0);
-    const bw = box.clientWidth - frame, bh = box.clientHeight - frame;
+    const pad = frame + 10;
+    const bw = box.clientWidth - pad, bh = box.clientHeight - pad;
     if (bw <= 0 || bh <= 0) return;
     const k = Math.min(bw / w, bh / h);
-    el.style.width = Math.floor(w * k) + "px";
-    el.style.height = Math.floor(h * k) + "px";
+    el.style.width = Math.floor(w * k) + frame + "px";
+    el.style.height = Math.floor(h * k) + frame + "px";
   }
 
   function wrapVisual(el) {
