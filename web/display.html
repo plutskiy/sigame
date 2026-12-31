@@ -2,80 +2,421 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Своя игра — табло</title>
+<link rel="stylesheet" href="halloween.css">
 <style>
-  body { font-family: sans-serif; background: #0a0a2a; color: #fff; text-align: center; padding: 20px; }
-  input { font-size: 20px; padding: 10px; }
-  .code { font-size: 28px; color: #ffcc00; margin-bottom: 20px; }
-  table { border-collapse: collapse; width: 100%; margin-top: 16px; }
-  td { border: 2px solid #334; padding: 24px; text-align: center; font-size: 28px; }
-  td.asked { background: #050514; color: #223; }
-  td:not(.asked) { background: #1b2a5c; }
-  .players { display: flex; justify-content: center; gap: 20px; margin-top: 24px; flex-wrap: wrap; }
-  .player { font-size: 24px; border: 2px solid #334; border-radius: 10px; padding: 10px 20px; }
-  .player.answering { border-color: #ffcc00; box-shadow: 0 0 12px #ffcc00; }
-  .scene { margin: 20px auto; max-width: 90%; }
-  .scene-text { font-size: 42px; }
-  img.scene, video.scene { max-width: 90%; max-height: 60vh; }
+  /* На экране только табло (или лобби) и ряд игроков, на всю высоту. */
+  body { text-align: center; box-sizing: border-box; height: 100vh; height: 100dvh; padding: 14px 14px 10px; display: flex; flex-direction: column; gap: 14px; overflow: hidden; }
+  #err:empty { display: none; }
+  #arena { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  #stage { container: stage / size; flex: 1; min-height: 0; display: flex; align-items: stretch; justify-content: center; }
+  #stage .board-wrap { width: 100%; height: 100%; padding-left: 8px; box-sizing: border-box; }
+  .board-theme { font-size: clamp(13px, 1.9vw, 30px); }
+  .board-cell { font-size: clamp(18px, 3.4vw, 60px); }
+  .banner-title { font-size: clamp(22px, 2.4vw, 40px); }
+
+  .question { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 0 clamp(8px, 7vw, 140px); transition: padding-bottom var(--stamp); }
+  /* Пока игрок отвечает, вопрос занимает верх, под ним — плашка «Отвечает…» (44% высоты). */
+  #arena.answering #stage { flex: 0 0 56%; }
+  #arena.answering .scene-text { font-size: clamp(20px, 3vw, 46px); }
+  /* Открытие ответов на вопрос для всех: вопрос мельче, под ним лента. */
+  #stage.all-reveal .question { justify-content: flex-start; padding-top: 10px; gap: 12px; }
+  #stage.all-reveal .scene-text { font-size: clamp(18px, 2.4vw, 38px); }
+  #stage.all-reveal .scene-media { flex: 0 0 16vh; }
+  #stage .casino, #stage .pull { justify-content: center; }
+  .question-price { font-size: clamp(22px, 3vw, 44px); }
+  .scene-text { font-size: clamp(24px, 4vw, 64px); max-width: 1400px; }
+  .scene-emoji { font-size: clamp(60px, 12vw, 200px); line-height: 1.1; }
+  #arena.answering .scene-emoji { font-size: clamp(44px, 8vw, 130px); }
+  #stage.all-reveal .scene-emoji { font-size: clamp(36px, 6vw, 100px); }
+  .question.has-media .scene-emoji { font-size: clamp(44px, 8vw, 130px); }
+  img.scene, video.scene { border: 6px solid var(--paper-300); outline: 2px solid #000; box-shadow: var(--shadow-hard); filter: contrast(1.05) saturate(.9); }
+  /* Картинка и видео занимают всё место между ценой и игроками (размер кадра считает media.js). */
+  .question.has-media { padding: 0 1vw 4px; gap: 10px; }
+  .question.has-media .question-price { font-size: clamp(18px, 2.2vw, 34px); }
+  .question.has-media .scene-text { font-size: clamp(20px, 3vw, 48px); }
+  .scene-media { flex: 1 1 0; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
+  .scene-media img.scene, .scene-media video.scene { max-width: none; max-height: none; display: block; box-sizing: border-box; object-fit: contain; background: #000; }
+
+  /* Нижняя строка с игроками; по бокам оставляем место зомби и вампиру. */
+  #players { flex: 0 0 auto; padding: 12px clamp(0px, 11vw, 180px) 0; flex-wrap: nowrap; overflow-x: auto; overflow-y: visible; }
+  @media (min-width: 1200px) {
+    .pcard { width: 168px; }
+    .pcard-name { font-size: 19px; }
+    .pcard-score { font-size: 24px; }
+  }
+  @media (max-width: 600px) {
+    #players { padding: 12px 4px 0; justify-content: flex-start; }
+    .board-theme { font-size: 11px; }
+  }
 </style>
 </head>
 <body>
-  <h1>Своя игра</h1>
-  <div id="join">
-    <input id="code" placeholder="Код игры">
-    <button onclick="joinDisplay()">Подключить табло</button>
+  <div id="err"></div>
+  <div id="arena">
+    <div id="stage"></div>
+    <div id="splash"></div>
   </div>
-
-  <div class="code" id="codeShown"></div>
-  <div id="board"></div>
-  <div id="question"></div>
   <div class="players" id="players"></div>
 
+  <script src="halloween.js"></script>
   <script src="ws.js"></script>
+  <script src="sound.js"></script>
+  <script src="casino.js"></script>
+  <script src="pull.js"></script>
+  <script src="media.js"></script>
   <script>
+    noirSwarmPrepare(); // стая мышей для смены вопросов рисуется заранее
+    noirSound.unlockButton(); // браузер даёт звук только после клика по странице
+    noirMusic.toggleButton(); // фоновая музыка: играет, пока нет открытого вопроса
+    noirMusic.set(true);
     let ws;
+    let shownKey = null;     // какой вопрос (или табло) сейчас нарисован
+    let revealedKey = null;  // для какого вопроса уже показан текст (после торгов/секрета)
+    let videoRevealedKey = null; // для какого вопроса уже показано видео («угадай по аудио»)
+    let casino = null;       // автомат вопроса-казино, пока он на табло
+    let pull = null;         // карточки вопроса-крутки, пока они на табло
+    let splashFor = null;    // для кого показана плашка «Отвечает…»
+    let retryTimer = null;
+    let seen = false;        // первая отрисовка после загрузки — без стаи мышей
 
-    function joinDisplay() {
-      const code = document.getElementById("code").value.trim();
-      ws = connectGame({ onState, onError: (m) => console.error(m) });
-      ws.raw.onopen = () => ws.join(code, "display", "");
+    // Кода игры нет: табло подключается к текущей игре, как только ведущий
+    // её создаст, и само ждёт, если её ещё нет.
+    function connect() {
+      ws = connectGame({
+        onState, onError, onOpen: (api) => api.join("", "display", ""),
+        onMediaSync: (playing, time) => applyMediaSync(document.getElementById("stage"), playing, time),
+      });
+    }
+
+    function onError(msg) {
+      if (msg === NO_GAME || msg === "game not found") {
+        shownKey = null;
+        renderSplash(null);
+        syncPause(null);
+        stopIntro();
+        introRound = null;
+        document.getElementById("stage").innerHTML = lobbyHtml(null);
+        document.getElementById("players").innerHTML = "";
+        clearTimeout(retryTimer);
+        retryTimer = setTimeout(() => ws.join("", "display", ""), 2000);
+        return;
+      }
+      document.getElementById("err").textContent = msg;
+    }
+
+    // Ведущий оценил ответ (обычный вопрос, аукцион, секрет): отдельного
+    // события нет, поэтому сравниваем счёт того, кто отвечал, до и после —
+    // вырос — «верно», упал — «неверно».
+    let judging = null; // { id, score } — кто сейчас отвечает и его счёт
+    function judgeSound(g) {
+      if (judging && g.answeringPlayerId !== judging.id) {
+        const p = (g.players || []).find(x => x.id === judging.id);
+        if (p && p.score !== judging.score && window.noirSound) noirSound.play(p.score > judging.score ? "right" : "wrong");
+        judging = null;
+      }
+      if (g.state === "answering" && g.answeringPlayerId) {
+        const p = g.players.find(x => x.id === g.answeringPlayerId);
+        if (p) judging = { id: p.id, score: p.score };
+      }
+    }
+
+    // ---------- Заставка раунда: название, затем темы лентой, как в SIGame ----------
+    // Играет на табло, когда открывается свежий раунд (ни один вопрос ещё не
+    // сыгран). Ведущий выбрал вопрос раньше конца — заставка сразу уходит.
+    const INTRO_TITLE_MS = 1600, INTRO_THEME_MS = 1150, INTRO_OUT_MS = 700;
+    let introRound = null, introTimers = [];
+    function roundIntro(g) {
+      const el = document.getElementById("roundIntro");
+      if (g.current || g.state !== "round_board") { if (el) stopIntro(); return; }
+      if (!g.round || introRound === g.currentRound) return;
+      introRound = g.currentRound;
+      const fresh = g.round.themes.every(t => t.questions.every(q => !q.asked));
+      if (!fresh) return;
+      stopIntro();
+      const themes = g.round.themes;
+      const box = document.createElement("div");
+      box.id = "roundIntro";
+      box.setAttribute("role", "status");
+      box.innerHTML = `<div class="intro-title">
+          <div class="kicker">${g.packName ? escapeHtml(g.packName) : "Своя игра"}</div>
+          <h1>${escapeHtml(g.round.name)}</h1>
+          <div class="intro-sub">Темы раунда</div>
+        </div>
+        <div class="intro-reel" style="--n:${themes.length}"><div class="intro-track">
+          ${themes.map((t, i) => `<div class="intro-theme cat-${i % 5}"><span class="intro-num">${i + 1}</span>${escapeHtml(t.name)}</div>`).join("")}
+        </div></div>`;
+      document.body.appendChild(box);
+      if (window.noirSound) noirSound.play("roundStart");
+      const at = (ms, fn) => introTimers.push(setTimeout(fn, ms));
+      const track = box.querySelector(".intro-track");
+      const items = box.querySelectorAll(".intro-theme");
+      at(INTRO_TITLE_MS, () => box.classList.add("rolling"));
+      themes.forEach((_, i) => at(INTRO_TITLE_MS + i * INTRO_THEME_MS, () => {
+        track.style.setProperty("--at", i);
+        items.forEach((it, j) => it.classList.toggle("on", j === i));
+        if (window.noirSound) noirSound.play("theme");
+      }));
+      const end = INTRO_TITLE_MS + themes.length * INTRO_THEME_MS + 300;
+      at(end, () => box.classList.add("out"));
+      at(end + INTRO_OUT_MS, stopIntro);
+    }
+    function stopIntro() {
+      introTimers.forEach(clearTimeout);
+      introTimers = [];
+      const el = document.getElementById("roundIntro");
+      if (el) el.remove();
     }
 
     function onState(g) {
-      document.getElementById("codeShown").textContent = "Код: " + g.code;
-      renderBoard(g);
-      renderQuestion(g);
-      renderPlayers(g);
+      document.getElementById("err").textContent = "";
+      roundIntro(g);
+      judgeSound(g);
+      // Музыка — всегда, кроме открытого вопроса (казино, крутка, торги — тоже вопрос).
+      noirMusic.set(!g.current);
+      renderStage(g);
+      renderAuction(g);
+      renderSplash(g);
+      document.getElementById("players").innerHTML = playersHtml(g);
+      syncTypingDots(document.getElementById("players"));
+      syncPause(g);
     }
 
-    function renderBoard(g) {
-      const el = document.getElementById("board");
-      if (!g.round || g.current) { el.innerHTML = ""; return; }
-      let html = `<h2>${g.round.name}</h2><table>`;
-      const rows = Math.max(...g.round.themes.map(t => t.questions.length));
-      html += "<tr>" + g.round.themes.map(t => `<td><b>${t.name}</b></td>`).join("") + "</tr>";
-      for (let r = 0; r < rows; r++) {
-        html += "<tr>" + g.round.themes.map(t => {
-          const q = t.questions[r];
-          if (!q) return "<td></td>";
-          return `<td class="${q.asked ? "asked" : ""}">${q.asked ? "" : q.price}</td>`;
-        }).join("") + "</tr>";
+    // Лобби в композиции экрана загрузки: g === null — игры ещё нет, ждём ведущего.
+    function lobbyHtml(g) {
+      let wait = "Ждём ведущего…";
+      if (g && g.state === "lobby") wait = g.players && g.players.length ? "Ждём старта…" : "Заходите!";
+      if (g && g.state === "finished") wait = "Игра окончена";
+      const count = g && g.players ? g.players.length : 0;
+      return `<div class="lobby">
+        <div class="lobby-status">${noirEmblems(["pumpkin"], [1])}
+          <span class="kicker">Игроки подключаются</span><span class="plate">${count}</span></div>
+        <div class="lobby-left">
+          <div class="kicker">Добро пожаловать на…</div>
+          <h1 class="lobby-title">Своя игра</h1>
+          ${noirEmblems(null, [1, 3, 4, 2])}
+          <div class="panel-wrap"><div class="panel lobby-join">${joinBlock}</div></div>
+          <div class="lobby-wait">${wait}</div>
+        </div>
+        <div class="lobby-art">${noirHostIllustration()}</div>
+        ${noirBats()}
+      </div>`;
+    }
+
+    // Адрес страницы игрока в локальной сети и QR-код к нему (QR рисует сервер).
+    let joinBlock = `<div class="lobby-url">Игроки, заходите с телефона…</div>`;
+    fetch("/join-info").then(r => r.json()).then(info => {
+      const url = info.urls[0];
+      joinBlock = `<div class="lobby-qr"><img src="/join-qr.png" alt="QR-код для входа"></div>
+        <div class="lobby-url">Игроки, заходите с телефона:<b>${escapeHtml(url).replace(/\//g, "/<wbr>")}</b></div>`;
+      const lobby = document.querySelector(".lobby-join");
+      if (lobby) lobby.innerHTML = joinBlock;
+    }).catch(() => {});
+
+    // Вопрос появился или ушёл — сначала экран закрывает стая мышей, под ней
+    // подменяем содержимое, а чтение вопроса начинается, когда стая улетела.
+    // Состояния, пришедшие во время пролёта, рисуем, когда экран закрыт.
+    let latest = null, covering = false;
+    // PICK_MS — из ws.js; если браузер подсунул старый ws.js из кэша, его нет.
+    const pickMs = () => (typeof PICK_MS === "number" ? PICK_MS : 0);
+    function renderStage(g) {
+      latest = g;
+      if (covering) return;
+      const el = document.getElementById("stage");
+      const key = g.current ? "q" + questionKey(g) : null;
+      const changed = key ? key !== shownKey : !!shownKey;
+      if (seen && changed) {
+        covering = true;
+        // Что бы ни случилось с анимацией (ошибка, старый скрипт из кэша),
+        // экран не должен застрять: рисуем как есть — сразу или по страховке.
+        const reveal = () => {
+          clearTimeout(guard);
+          if (!covering) return;
+          covering = false;
+          drawStage(latest);
+        };
+        const guard = setTimeout(() => { el.classList.remove("held"); reveal(); }, pickMs() + noirSwarmMs() + 1500);
+        try {
+          // Новый вопрос: сначала секунду показываем на табло, какой выбран.
+          const pick = key ? showPickedQuestion(el, g) : Promise.resolve();
+          pick.then(() => {
+            if (!noirSwarmMs()) { reveal(); return; }
+            noirBatSwarm(key ? 1 : -1, () => {
+              el.classList.add("held");
+              reveal();
+            }).then(() => { if (!covering) el.classList.remove("held"); });
+          }).catch((e) => { console.error(e); reveal(); });
+        } catch (e) {
+          console.error(e);
+          reveal();
+        }
+        return;
       }
-      html += "</table>";
-      el.innerHTML = html;
+      drawStage(g);
     }
 
-    function renderQuestion(g) {
-      const el = document.getElementById("question");
-      el.innerHTML = g.current ? g.current.scenes.map(sceneHtml).join("") : "";
+    function drawStage(g) {
+      seen = true;
+      const el = document.getElementById("stage");
+      if (g.current) {
+        // Перерисовываем вопрос только когда открыт новый, или когда он
+        // только что раскрылся после торгов/выбора секрета — иначе анимация
+        // чтения началась бы заново при каждом нажатии кнопки игроком.
+        const key = "q" + questionKey(g);
+        // Вопрос-казино: вместо вопроса на табло — игровой автомат.
+        if (g.state === "casino_offer" || g.state === "casino") {
+          if (!casino || shownKey !== key) {
+            shownKey = key;
+            releaseMedia(el);
+            el.innerHTML = "";
+            casino = new CasinoMachine(el, "display");
+          }
+          casino.update(g);
+          el.classList.remove("paused");
+          return;
+        }
+        casino = null;
+        // Вопрос-крутка: вместо вопроса — карточки как в приложении знакомств.
+        if (g.state === "pull_offer" || g.state === "pull") {
+          if (!pull || shownKey !== key) {
+            shownKey = key;
+            releaseMedia(el);
+            el.innerHTML = "";
+            pull = new PullDeck(el, "display");
+          }
+          pull.update(g);
+          el.classList.remove("paused");
+          return;
+        }
+        pull = null;
+        const revealed = g.state !== "bidding" && g.state !== "secret_picking";
+        const videoRevealed = g.state === "question_revealed";
+        const audioOnly = g.current.type === "audio_guess" && !videoRevealed;
+        if (key !== shownKey || (revealed && revealedKey !== key) || (videoRevealed && videoRevealedKey !== key)) {
+          shownKey = key;
+          if (revealed) revealedKey = key;
+          if (videoRevealed) videoRevealedKey = key;
+          const body = g.state === "bidding" ? `<div class="scene scene-text">Торги вслепую! У каждого — одна ставка</div>`
+            : g.state === "secret_picking" ? `<div class="scene scene-text">Секрет! Ведущий выбирает получателя…</div>`
+            : readingScenesHtml(g.current.scenes, audioOnly);
+          releaseMedia(el);
+          el.innerHTML = `<div class="question">
+            <div class="question-price"><span class="plate">${g.current.price}</span></div>
+            ${body}
+          </div>`;
+          noirMedia.enhance(el);
+        }
+        el.classList.toggle("paused", g.state === "answering");
+        if (audioOnly) pauseWhileAnswering(el, g.state === "answering");
+        renderAllFeed(el, g);
+        return;
+      }
+      shownKey = null;
+      casino = null;
+      pull = null;
+      el.classList.remove("paused");
+      releaseMedia(el);
+      el.innerHTML = g.round ? boardHtml(g, false) : lobbyHtml(g);
     }
 
-    function renderPlayers(g) {
-      document.getElementById("players").innerHTML = g.players.map(p => {
-        const cls = "player" + (p.id === g.answeringPlayerId ? " answering" : "");
-        return `<div class="${cls}">${p.name}: ${p.score}</div>`;
-      }).join("");
+    // Вопрос для всех: когда ведущий открывает ответы, под вопросом растёт
+    // лента сообщений — новое выскакивает, оценённое получает штамп ✓/✗.
+    // Уже показанные сообщения не перерисовываем, чтобы анимация не повторялась.
+    function renderAllFeed(el, g) {
+      const stage = el;
+      const reveal = g.state === "all_reveal" && g.all;
+      stage.classList.toggle("all-reveal", !!reveal);
+      const q = stage.querySelector(".question");
+      let feed = q && q.querySelector(".all-feed");
+      if (!reveal) { if (feed) feed.remove(); return; }
+      if (!feed) { feed = document.createElement("div"); feed.className = "all-feed"; q.append(feed); }
+      const shown = g.all.answers.filter(a => a.shown);
+      shown.forEach((a, i) => {
+        const current = i === shown.length - 1 && !a.judged;
+        const old = feed.querySelector(`.chat-msg[data-id="${a.playerId}"]`);
+        const html = chatMessageHtml(g, a, current);
+        if (!old) {
+          feed.insertAdjacentHTML("beforeend", html);
+          feed.lastElementChild.classList.add("pop");
+          if (window.noirSound) noirSound.play("message");
+        } else if (old.dataset.judged !== String(a.judged) || old.classList.contains("current") !== current) {
+          const tmp = document.createElement("div");
+          tmp.innerHTML = html;
+          const fresh = tmp.firstElementChild;
+          if (a.judged && old.dataset.judged !== "true") {
+            fresh.classList.add("stamped");
+            if (window.noirSound) noirSound.play(a.correct ? "right" : "wrong");
+          }
+          old.replaceWith(fresh);
+          fresh.dataset.judged = String(a.judged);
+          return;
+        }
+        feed.querySelector(`.chat-msg[data-id="${a.playerId}"]`).dataset.judged = String(a.judged);
+      });
+      // Последние сообщения всегда видны: лента прокручена вниз.
+      feed.scrollTop = feed.scrollHeight;
     }
+
+    // Ставки вскрыты — на несколько секунд крупно: у кого самая большая
+    // ставка и все ставки. Чтение вопроса под этим сообщением ждёт.
+    let auctionFor = null, auctionInit = false;
+    const AUCTION_MS = 4500;
+    function renderAuction(g) {
+      const a = g.auction;
+      const key = a && g.current ? questionKey(g) : null;
+      const first = !auctionInit;
+      auctionInit = true;
+      if (!key || auctionFor === key) { auctionFor = key; return; }
+      auctionFor = key;
+      if (first) return; // табло открыли уже после вскрытия — не показываем заново
+      const name = (id) => { const p = g.players.find(x => x.id === id); return p ? escapeHtml(p.name) : "Игрок"; };
+      const winner = g.players.find(x => x.id === a.winnerId);
+      const rows = a.bids.map(b => `<li class="${b.playerId === a.winnerId ? "win" : ""}${b.passed ? " pass" : ""}">
+        <span>${name(b.playerId)}</span><span class="plate">${b.passed ? "пас" : b.amount}</span></li>`).join("");
+      const el = document.createElement("div");
+      el.className = `auction-reveal acc-${winner ? playerColor(winner) : 0}`;
+      el.setAttribute("role", "status");
+      el.innerHTML = `<div class="auction-card">
+        <div class="kicker">${a.noBids ? "Никто не поставил" : "Ставки вскрыты"}</div>
+        <div class="auction-head">${a.noBids ? "Отвечает" : "Самая большая ставка"}</div>
+        <div class="auction-winner">${name(a.winnerId)} <span class="plate">${a.amount}</span></div>
+        ${rows ? `<ul class="auction-bids">${rows}</ul>` : ""}
+      </div>`;
+      document.body.append(el);
+      const stage = document.getElementById("stage");
+      stage.classList.add("held");
+      if (window.noirSound) noirSound.play("pick");
+      setTimeout(() => { el.classList.add("out"); stage.classList.remove("held"); }, AUCTION_MS);
+      setTimeout(() => el.remove(), AUCTION_MS + 500);
+    }
+
+    // Плашка «Отвечает…» поверх вопроса, пока игрок отвечает.
+    function renderSplash(g) {
+      const arena = document.getElementById("arena");
+      const el = document.getElementById("splash");
+      const p = g && g.state === "answering" && g.players.find(x => x.id === g.answeringPlayerId);
+      arena.classList.toggle("answering", !!p);
+      if (!p) { splashFor = null; el.innerHTML = ""; return; }
+      if (splashFor === p.id) return; // уже показана — не перезапускаем «штамп»
+      splashFor = p.id;
+      if (window.noirSound) noirSound.play("buzzIn");
+      const face = p.avatar && p.avatar.startsWith("/avatars/")
+        ? `<img src="${encodeURI(p.avatar)}" alt="">`
+        : `<img class="monster" src="${noirMonster(playerColor(p))}" alt="">`;
+      el.innerHTML = `<div class="splash acc-${playerColor(p)}" role="status">
+        <div class="splash-left">
+          <div class="kicker">${g.auction && g.auction.winnerId === p.id ? `Отвечает за ставку ${g.auction.amount}…` : "Отвечает…"}</div>
+          <h1 class="splash-name">${escapeHtml(p.name)}</h1>
+          ${p.streak >= STREAK_MIN ? `<div class="splash-streak">${streakHtml(p, "splash")}<span class="kicker">подряд — в ударе!</span></div>` : ""}
+          ${noirEmblems(null, [playerColor(p)])}
+        </div>
+        <div class="splash-art"><div class="splash-avatar">${face}</div>${noirBats()}</div>
+      </div>`;
+    }
+
+    document.getElementById("stage").innerHTML = lobbyHtml(null);
+    connect();
   </script>
 </body>
 </html>

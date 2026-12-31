@@ -22,8 +22,50 @@ type selectQuestionMsg struct {
 	Question int `json:"question"`
 }
 
+type setScoreMsg struct {
+	PlayerID string `json:"playerId"`
+	Score    int    `json:"score"`
+}
+
+type pauseMsg struct {
+	Paused bool `json:"paused"`
+}
+
 type judgeMsg struct {
 	Correct bool `json:"correct"`
+}
+
+type bidMsg struct {
+	Amount int `json:"amount"`
+}
+
+type pullSwipeMsg struct {
+	Take bool `json:"take"`
+}
+
+type answerMsg struct {
+	Text string `json:"text"`
+}
+
+type emoteMsg struct {
+	Emote string `json:"emote"`
+}
+
+type assignSecretMsg struct {
+	PlayerID string `json:"playerId"`
+}
+
+// mediaSyncMsg — ведущий перемотал, поставил на паузу или запустил
+// видео/аудио вопроса на своём экране; передаётся дальше на табло.
+type mediaSyncMsg struct {
+	Playing bool    `json:"playing"`
+	Time    float64 `json:"time"`
+}
+
+type mediaSyncOutMsg struct {
+	Type    string  `json:"type"`
+	Playing bool    `json:"playing"`
+	Time    float64 `json:"time"`
 }
 
 // stateMsg — исходящее сообщение с актуальным снимком игры, рассылается

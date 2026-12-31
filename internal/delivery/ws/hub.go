@@ -16,9 +16,10 @@ type Client struct {
 	conn *websocket.Conn
 	send chan []byte
 
-	gameID   string
-	role     domain.Role
-	playerID string
+	gameID    string
+	role      domain.Role
+	playerID  string
+	sessionID string
 }
 
 // Hub держит все активные подключения по играм и рассылает им
@@ -55,8 +56,22 @@ func (h *Hub) Unregister(c *Client) {
 	close(c.send)
 }
 
+// HasPlayerConnection сообщает, есть ли у игрока ещё открытое подключение
+// к игре (например, он перезагрузил страницу и новое соединение уже открыто).
+func (h *Hub) HasPlayerConnection(gameID, playerID string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for c := range h.clients[gameID] {
+		if c.playerID == playerID {
+			return true
+		}
+	}
+	return false
+}
+
 // Broadcast строит и отправляет персональный снимок игры g каждому
-// клиенту, подключённому к этой игре.
+// клиенту, подключённому к этой игре. Снимки строятся под блокировкой
+// usecase (games.Read), а отправляются уже после неё.
 func (h *Hub) Broadcast(g *domain.Game) {
 	h.mu.Lock()
 	clients := make([]*Client, 0, len(h.clients[g.ID]))
@@ -65,17 +80,69 @@ func (h *Hub) Broadcast(g *domain.Game) {
 	}
 	h.mu.Unlock()
 
-	for _, c := range clients {
-		view := BuildView(g, c.role, c.playerID)
-		data, err := json.Marshal(stateMsg{Type: "state", Game: view})
-		if err != nil {
-			log.Printf("marshal state for client: %v", err)
+	payloads := make([][]byte, len(clients))
+	err := h.games.Read(g.ID, func(g *domain.Game) {
+		for i, c := range clients {
+			view := BuildView(g, c.role, c.playerID)
+			data, err := json.Marshal(stateMsg{Type: "state", Game: view})
+			if err != nil {
+				log.Printf("marshal state for client: %v", err)
+				continue
+			}
+			payloads[i] = data
+		}
+	})
+	if err != nil {
+		log.Printf("broadcast: %v", err)
+		return
+	}
+
+	for i, c := range clients {
+		if payloads[i] == nil {
+			continue
+		}
+		select {
+		case c.send <- payloads[i]:
+		default:
+			log.Printf("client send buffer full, dropping state update")
+		}
+	}
+}
+
+// BroadcastMediaSync передаёт табло текущее положение видео/аудио вопроса
+// у ведущего (играет/на паузе и секунда), минуя снимок игры — это сугубо
+// событие плеера, а не изменение состояния игры.
+func (h *Hub) BroadcastMediaSync(gameID string, playing bool, timeSec float64) {
+	data, err := json.Marshal(mediaSyncOutMsg{Type: "media_sync", Playing: playing, Time: timeSec})
+	if err != nil {
+		log.Printf("marshal media sync: %v", err)
+		return
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for c := range h.clients[gameID] {
+		if c.role != domain.RoleDisplay {
 			continue
 		}
 		select {
 		case c.send <- data:
 		default:
-			log.Printf("client send buffer full, dropping state update")
+		}
+	}
+}
+
+// NotifyAll шлёт всем подключённым клиентам всех игр короткое сообщение
+// {"type": msgType} — например, что список реакций изменился.
+func (h *Hub) NotifyAll(msgType string) {
+	data, _ := json.Marshal(map[string]string{"type": msgType})
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, clients := range h.clients {
+		for c := range clients {
+			select {
+			case c.send <- data:
+			default:
+			}
 		}
 	}
 }

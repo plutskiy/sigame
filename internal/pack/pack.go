@@ -19,10 +19,38 @@ type Scene struct {
 	Content string `json:"content"`
 }
 
+// QuestionType определяет игровой сценарий вопроса. Пустое значение (как у
+// старых паков без этого поля) равносильно QuestionNormal.
+type QuestionType string
+
+const (
+	QuestionNormal QuestionType = "normal"
+	// QuestionStake — вопрос-аукцион: вместо кнопки «Ответить» игроки сначала
+	// торгуются, кто будет отвечать и за какую ставку.
+	QuestionStake QuestionType = "stake"
+	// QuestionSecret — вопрос-секрет: ведущий сам назначает, кто отвечает,
+	// не раскрывая вопрос остальным до назначения.
+	QuestionSecret QuestionType = "secret"
+	// QuestionCasino — вопрос-казино: тому, чья очередь выбирать, до показа
+	// вопроса предлагают сыграть в игровой автомат вместо ответа.
+	QuestionCasino QuestionType = "casino"
+	// QuestionPull — вопрос-«крутка»: вместо ответа игрок листает до трёх
+	// карточек, как в приложении знакомств, и забирает номинал одной из них.
+	QuestionPull QuestionType = "pull"
+	// QuestionAll — вопрос для всех: каждый пишет ответ с телефона, потом
+	// ведущий по очереди открывает ответы на табло и судит каждый.
+	QuestionAll QuestionType = "all"
+	// QuestionAudioGuess — вопрос «угадай по аудио»: сцена с video-файлом
+	// пока вопрос открыт играет только звуком, а после судейства (или когда
+	// все заблокированы) видео раскрывается с картинкой у ведущего и на табло.
+	QuestionAudioGuess QuestionType = "audio_guess"
+)
+
 type Question struct {
-	Price  int     `json:"price"`
-	Scenes []Scene `json:"scenes"`
-	Answer string  `json:"answer"`
+	Price  int          `json:"price"`
+	Type   QuestionType `json:"type,omitempty"`
+	Scenes []Scene      `json:"scenes"`
+	Answer string       `json:"answer"`
 }
 
 type Theme struct {

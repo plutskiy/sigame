@@ -1,0 +1,319 @@
+{
+  "name": "Хэллоуин",
+  "author": "pplaton6",
+  "rounds": [
+    {
+      "name": "Раунд 1",
+      "themes": [
+        {
+          "name": "Монстры",
+          "questions": [
+            {
+              "price": 100,
+              "scenes": [
+                { "type": "text", "content": "Этот монстр превращается в летучую мышь и боится чеснока." }
+              ],
+              "answer": "Вампир"
+            },
+            {
+              "price": 200,
+              "scenes": [
+                { "type": "image", "content": "media/zombie.jpg" },
+                { "type": "text", "content": "Кто изображён на картинке?" }
+              ],
+              "answer": "Зомби"
+            },
+            {
+              "price": 300,
+              "type": "pull",
+              "scenes": [
+                { "type": "text", "content": "Как называется боязнь Хэллоуина?" }
+              ],
+              "answer": "Самхейнофобия"
+            }
+          ]
+        },
+        {
+          "name": "Звуки ночи",
+          "questions": [
+            {
+              "price": 100,
+              "scenes": [
+                { "type": "audio", "content": "media/scream.mp3" },
+                { "type": "text", "content": "Чей это крик?" }
+              ],
+              "answer": "Женщины-банши"
+            },
+            {
+              "price": 300,
+              "type": "casino",
+              "scenes": [
+                { "type": "text", "content": "Этот звук издаёт дверь склепа, которую давно не смазывали." }
+              ],
+              "answer": "Скрип"
+            }
+          ]
+        },
+        {
+          "name": "Проклятые сокровища",
+          "questions": [
+            {
+              "price": 300,
+              "type": "stake",
+              "scenes": [
+                { "type": "text", "content": "Этот предмет мебели ночью превращается в портал, через который лезут чудовища." }
+              ],
+              "answer": "Шкаф"
+            },
+            {
+              "price": 200,
+              "type": "all",
+              "scenes": [
+                { "type": "text", "content": "Из какого овоща вырезают фонарь Джека на Хэллоуин?" }
+              ],
+              "answer": "Из тыквы (а раньше — из репы)"
+            }
+          ]
+        },
+        {
+          "name": "Тайны склепа",
+          "questions": [
+            {
+              "price": 200,
+              "type": "secret",
+              "scenes": [
+                { "type": "text", "content": "Сколько ударов сердца нужно, чтобы разбудить мумию, если верить легенде?" }
+              ],
+              "answer": "Три"
+            }
+          ]
+        },
+        {
+          "name": "Угадай по аудио",
+          "questions": [
+            {
+              "price": 100,
+              "type": "audio_guess",
+              "scenes": [
+                { "type": "video", "content": "media/DubTogether_Время Жрать Сгущёнку_version.mp4" }
+              ],
+              "answer": "Время жрать сгущёнку"
+            },
+            {
+              "price": 200,
+              "type": "audio_guess",
+              "scenes": [
+                { "type": "video", "content": "media/DubTogether_Пингвины в Самолёте_version.mp4" }
+              ],
+              "answer": "Пингвины в самолёте"
+            },
+            {
+              "price": 300,
+              "type": "audio_guess",
+              "scenes": [
+                { "type": "video", "content": "media/DubTogether_Щас бы гидры поюзать_version.mp4" }
+              ],
+              "answer": "Щас бы гидры поюзать"
+            },
+            {
+              "price": 400,
+              "type": "audio_guess",
+              "scenes": [
+                { "type": "video", "content": "media/DubTogether_маму эрена съел титан_version.mp4" }
+              ],
+              "answer": "Маму Эрена съел титан"
+            },
+            {
+              "price": 500,
+              "type": "audio_guess",
+              "scenes": [
+                { "type": "video", "content": "media/DubTogether_arcane prison scene_версия.mp4" }
+              ],
+              "answer": "Arcane (тюремная сцена)"
+            }
+          ]
+        },
+        {
+          "name": "Лего фильм",
+          "questions": [
+            {
+              "price": 200,
+              "scenes": [
+                { "type": "image", "content": "media/10316_alt16.jpg" },
+                { "type": "text", "content": "По мотивам какого фильма создан этот набор LEGO?" }
+              ],
+              "answer": "Властелин колец"
+            },
+            {
+              "price": 200,
+              "scenes": [
+                { "type": "image", "content": "media/55fff77f-6f7b-4dd1-9eb4-5b9156febd87-original-0x0.webp" },
+                { "type": "text", "content": "По мотивам какого фильма создан этот набор LEGO?" }
+              ],
+              "answer": "Сумерки"
+            },
+            {
+              "price": 200,
+              "scenes": [
+                { "type": "image", "content": "media/76419.jpg" },
+                { "type": "text", "content": "По мотивам какого фильма создан этот набор LEGO?" }
+              ],
+              "answer": "Гарри Поттер"
+            },
+            {
+              "price": 200,
+              "scenes": [
+                { "type": "image", "content": "media/c7f2caf9-b0f8-49b9-8693-48a910805eb1-resize-1200x675.webp" },
+                { "type": "text", "content": "По мотивам какого фильма создан этот набор LEGO?" }
+              ],
+              "answer": "Кошмар перед Рождеством"
+            },
+            {
+              "price": 200,
+              "scenes": [
+                { "type": "image", "content": "media/light-kit-lego-ghostbusters-firehouse-headquarters-75827-1.webp" },
+                { "type": "text", "content": "По мотивам какого фильма создан этот набор LEGO?" }
+              ],
+              "answer": "Охотники за привидениями"
+            }
+          ]
+        },
+        {
+          "name": "Эмодзи-ребус",
+          "questions": [
+            {
+              "price": 100,
+              "scenes": [
+                { "type": "text", "content": "🦇🧛🏰" },
+                { "type": "text", "content": "Угадайте фильм по эмодзи." }
+              ],
+              "answer": "Дракула"
+            },
+            {
+              "price": 200,
+              "scenes": [
+                { "type": "text", "content": "🔪🚿🏨" },
+                { "type": "text", "content": "Угадайте фильм по эмодзи." }
+              ],
+              "answer": "«Психо»"
+            },
+            {
+              "price": 300,
+              "scenes": [
+                { "type": "text", "content": "🤡🎈🚰" },
+                { "type": "text", "content": "Угадайте фильм по эмодзи." }
+              ],
+              "answer": "«Оно»"
+            },
+            {
+              "price": 400,
+              "scenes": [
+                { "type": "text", "content": "🪓🏨❄️" },
+                { "type": "text", "content": "Угадайте фильм по эмодзи." }
+              ],
+              "answer": "«Сияние»"
+            },
+            {
+              "price": 500,
+              "scenes": [
+                { "type": "text", "content": "🦋🐑🍷" },
+                { "type": "text", "content": "Угадайте фильм по эмодзи." }
+              ],
+              "answer": "«Молчание ягнят»"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Раунд 2",
+      "themes": [
+        {
+          "name": "Кто (или что) лишний",
+          "questions": [
+            {
+              "price": 200,
+              "scenes": [
+                { "type": "text", "content": "Дракула, Носферату, Кармилла, Фредди Крюгер. Кто (или что) лишний?" }
+              ],
+              "answer": "Фредди Крюгер. Остальные — вампиры."
+            },
+            {
+              "price": 400,
+              "scenes": [
+                { "type": "text", "content": "«Сияние», «Оно», «Мизери», «Нечто». Что лишнее?" }
+              ],
+              "answer": "«Нечто». Остальные написал Стивен Кинг, а фильм Карпентера снят по повести Джона Кэмпбелла."
+            },
+            {
+              "price": 600,
+              "scenes": [
+                { "type": "text", "content": "Мумия, Оборотень, Человек-невидимка, Кинг-Конг. Кто лишний?" }
+              ],
+              "answer": "Кинг-Конг. Первые трое — классические «монстры Universal»."
+            },
+            {
+              "price": 800,
+              "scenes": [
+                { "type": "text", "content": "Silent Hill, Resident Evil, Fatal Frame, Metal Gear Solid. Что лишнее?" }
+              ],
+              "answer": "Metal Gear Solid. Это стелс-экшен, а остальные три — классические survival horror."
+            },
+            {
+              "price": 1000,
+              "scenes": [
+                { "type": "text", "content": "«Битлджюс», «Эдвард Руки-ножницы», «Сонная Лощина», «Дом восковых фигур». Что лишнее?" }
+              ],
+              "answer": "«Дом восковых фигур» (2005). Его снял не Тим Бёртон."
+            }
+          ]
+        },
+        {
+          "name": "ЧЗХ",
+          "questions": [
+            {
+              "price": 200,
+              "scenes": [
+                { "type": "image", "content": "media/22f1bcb4c8aa99d749e776ad05108965.jpg" },
+                { "type": "text", "content": "Кто изображён на фотографии?" }
+              ],
+              "answer": "Улиткот"
+            },
+            {
+              "price": 400,
+              "scenes": [
+                { "type": "image", "content": "media/8ad1b682af9f4ea86006f943e3b5685e.jpg" },
+                { "type": "text", "content": "Кто изображён на фотографии?" }
+              ],
+              "answer": "Совазайчик"
+            },
+            {
+              "price": 600,
+              "scenes": [
+                { "type": "image", "content": "media/049bfef767f3505684a03bfde8efa936.jpg" },
+                { "type": "text", "content": "Кто изображён на фотографии?" }
+              ],
+              "answer": "Слонопчела"
+            },
+            {
+              "price": 800,
+              "scenes": [
+                { "type": "image", "content": "media/085fbf7f524102228f72e40ccb08198a.jpg" },
+                { "type": "text", "content": "Кто изображён на фотографии?" }
+              ],
+              "answer": "Слономыш"
+            },
+            {
+              "price": 1000,
+              "scenes": [
+                { "type": "image", "content": "media/2862a767f4e0b12a7e76c57f054ed822.jpg" },
+                { "type": "text", "content": "Кто изображён на фотографии?" }
+              ],
+              "answer": "Гигаеж"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

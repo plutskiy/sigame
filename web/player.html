@@ -2,62 +2,435 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Своя игра — игрок</title>
+<link rel="stylesheet" href="halloween.css">
 <style>
-  body { font-family: sans-serif; background: #111; color: #eee; text-align: center; padding: 20px; }
-  input { font-size: 20px; padding: 10px; margin: 6px; width: 80%; max-width: 300px; }
-  button.join { font-size: 20px; padding: 10px 20px; }
-  #buzz {
-    width: 90vw; height: 50vh; max-width: 500px; font-size: 48px;
-    border-radius: 20px; border: none; background: #c0392b; color: white;
-    margin-top: 30px;
+  body {
+    text-align: center; box-sizing: border-box;
+    padding: max(16px, env(safe-area-inset-top)) 16px max(120px, env(safe-area-inset-bottom));
+    min-height: 100vh; min-height: 100dvh;
+    display: flex; flex-direction: column; align-items: center;
   }
-  #buzz:disabled { background: #444; color: #888; }
-  #buzz.answering { background: #ffcc00; color: #111; }
-  .score { font-size: 28px; margin-top: 20px; }
-  #err { color: #f66; }
+  h1 { margin-bottom: 4px; }
+  .kicker.sub { margin-bottom: 18px; }
+  /* Форма входа — на пергаменте. */
+  #join { width: 100%; max-width: 440px; }
+  #join .panel { flex-direction: column; align-items: stretch; padding: 22px; }
+  #join input, #join button { width: 100%; max-width: none; box-sizing: border-box; flex: 0 0 auto; }
+  body.joined #join, body.joined .kicker.sub { display: none; }
+  body:not(.joined) #game { display: none; }
+  #game { width: 100%; flex: 1; display: flex; flex-direction: column; align-items: center; }
+
+  /* Аватарка: квадрат-плакат с рамкой — в форме входа и в игре (нажать, чтобы сменить). */
+  .avatar-pick { display: flex; align-items: center; gap: 14px; cursor: pointer; text-align: left; font-size: 15px; color: var(--paper-ink); }
+  .avatar-pick .pcard-avatar, .me .pcard-avatar { width: 64px; height: 64px; font-size: 32px; flex: 0 0 auto; box-shadow: 0 0 0 3px var(--paper-ink), var(--shadow-hard-sm); }
+  .avatar-pick b { font-family: var(--font-label); text-transform: uppercase; letter-spacing: .06em; display: block; }
+  .me { display: flex; align-items: center; gap: 14px; margin-top: 6px; }
+  .me .pcard-avatar { box-shadow: 0 0 0 3px var(--cream), 0 0 0 5px #000, var(--shadow-hard-sm); cursor: pointer; }
+  .score { font-family: var(--font-display); font-size: 30px; text-transform: uppercase; text-shadow: 3px 3px 0 #000; }
+
+  #buzz { margin-top: 26px; }
+  #err.waiting { color: var(--pumpkin); font-size: 20px; margin-top: 14px; text-transform: uppercase; letter-spacing: .12em; }
+  .bid-box { display: none; margin-top: 26px; width: 100%; max-width: 360px; flex-direction: column; gap: 10px; align-items: stretch; }
+  .bid-box.shown { display: flex; }
+  .bid-box .bid-amount { font-family: var(--font-display); font-size: 28px; text-align: center; }
+  .bid-box input[type="range"] { width: 100%; }
+  .bid-box .bid-buttons { display: flex; gap: 10px; }
+  .bid-box .bid-buttons button { flex: 1; }
+  .bid-box .bid-note { font-size: 15px; color: var(--paper-300); text-align: center; }
+  .wait-msg { display: none; margin-top: 26px; font-size: 18px; color: var(--paper-ink); text-transform: uppercase; letter-spacing: .08em; }
+  .wait-msg.shown { display: block; }
+  .casino-box { width: 100%; margin-top: 18px; }
+  .all-box { width: 100%; max-width: 440px; margin-top: 22px; display: flex; flex-direction: column; gap: 12px; }
+  .all-box:empty { display: none; }
+  .all-title { font-family: var(--font-label); text-transform: uppercase; letter-spacing: .08em; color: var(--pumpkin); }
+  .all-form { display: flex; flex-direction: column; gap: 10px; }
+  .all-form[hidden] { display: none; }
+  .all-form input, .all-form button { width: 100%; box-sizing: border-box; font-size: 20px; }
+  .all-sent { font-size: 20px; color: var(--cream); }
+  .all-wait { color: var(--paper-300); font-family: var(--font-label); text-transform: uppercase; letter-spacing: .08em; }
+  .casino-box:empty { display: none; }
+  /* Эмоции — внизу экрана, два ряда по пять. */
+  /* Если реакций ведущего много, ряд прокручивается. */
+  .emote-bar { margin-top: auto; padding-top: 22px; display: grid; grid-template-columns: repeat(5, 52px); gap: 8px; justify-content: center; max-height: 200px; overflow-y: auto; }
+  .emote-bar button {
+    width: 52px; height: 52px; padding: 0; font-size: 28px; line-height: 1;
+    font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+    background: var(--night-800); box-shadow: inset 0 0 0 2px #2f3a4c, var(--shadow-hard-sm);
+    transition: transform 80ms;
+  }
+  .emote-bar button:active { transform: scale(.9); }
+  .emote-bar button img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  /* Пауза между эмоциями (сервер всё равно отбросит слишком частые). */
+  .emote-bar.cooldown button { opacity: .4; pointer-events: none; }
 </style>
 </head>
 <body>
   <h1>Игрок</h1>
-  <div id="join">
-    <input id="code" placeholder="Код игры">
-    <input id="name" placeholder="Твоё имя">
-    <br>
+  <div class="kicker sub">Вступаешь в игру как…</div>
+  <div id="join" class="panel-wrap"><div class="panel form">
+    <input id="name" placeholder="Твоё имя" autocomplete="nickname" maxlength="24" enterkeyhint="go">
+    <label class="avatar-pick">
+      <span id="joinAvatar"></span>
+      <span id="joinAvatarHint"><b>Аватарка</b>необязательно — нажми, чтобы выбрать фото</span>
+    </label>
     <button class="join" onclick="joinGame()">Войти</button>
-  </div>
+  </div></div>
+  <input id="avatarFile" type="file" accept="image/*" hidden>
 
   <div id="err"></div>
-  <div class="score" id="score"></div>
-  <button id="buzz" onclick="ws.buzz()" disabled>Ответить</button>
+  <div id="game">
+    <div class="me">
+      <span id="myAvatar" title="Сменить аватарку"></span>
+      <div class="score" id="score"></div>
+    </div>
+    <button id="buzz" onclick="ws.buzz()" disabled>Ответить</button>
+    <div id="bidBox" class="bid-box"></div>
+    <div id="casinoBox" class="casino-box"></div>
+    <div id="pullBox" class="casino-box"></div>
+    <div id="allBox" class="all-box"></div>
+    <div id="waitMsg" class="wait-msg"></div>
+    <div id="emotes" class="emote-bar" role="group" aria-label="Эмоции"></div>
+  </div>
 
+  <script src="halloween.js"></script>
   <script src="ws.js"></script>
+  <script src="sound.js"></script>
+  <script src="casino.js"></script>
+  <script src="pull.js"></script>
   <script>
+    // Задержка перед тем, как кнопка «Ответить» загорается после показа вопроса.
+    // Не зависит от анимации чтения текста на табло.
+    const BUZZ_DELAY_MS = 300;
+    // Аватарка ужимается в браузере до квадрата этого размера перед загрузкой.
+    const AVATAR_SIZE = 256;
+
     let ws;
     let myId = null;
+    let bidAmount = 0; // текущее положение слайдера ставки
+    let lastGame = null;
+    let qKey = "";      // вопрос, для которого отсчитана задержка
+    let readyAt = 0;    // когда можно жать кнопку (Date.now())
+    let readyTimer = null;
+    let prevState = "";
+    // Кто-то нажал раньше — кнопка ещё немного жмётся, чтобы опоздавшего
+    // подсветили на табло (сервер запоминает «попытался, но не успел»).
+    const LATE_BUZZ_MS = 1500;
+    let lateUntil = 0;
+    let myAvatar = "";  // URL загруженной аватарки (до входа в игру)
 
-    function joinGame() {
-      const code = document.getElementById("code").value.trim();
-      const name = document.getElementById("name").value.trim();
-      ws = connectGame({ onState, onError });
-      ws.raw.onopen = () => ws.join(code, "player", name);
+    let retryTimer = null;
+
+    // Кода игры нет: игрок входит в текущую игру. Если ведущий её ещё не
+    // создал — ждём и пробуем снова.
+    function joinGame(saved) {
+      const name = saved ? saved.name : document.getElementById("name").value.trim();
+      if (!name) { onError("Введи имя"); return; }
+      if (ws) ws.close();
+      // Сервер узнаёт телефон по сессионной cookie: при перезагрузке или
+      // обрыве связи вернётся тот же игрок, а не появится новый.
+      ws = connectGame({ onState, onError, onOpen: (api) => api.join("", "player", name) });
+      savedGame.set("player", { name });
     }
 
     function onError(msg) {
+      if (msg === NO_GAME || msg === "game not found") {
+        document.getElementById("err").textContent = "Ждём ведущего…";
+        document.getElementById("err").classList.add("waiting");
+        document.body.classList.remove("joined");
+        const saved = savedGame.get("player");
+        clearTimeout(retryTimer);
+        if (saved && saved.name) retryTimer = setTimeout(() => ws.join("", "player", saved.name), 2000);
+        return;
+      }
+      document.getElementById("err").classList.remove("waiting");
       document.getElementById("err").textContent = msg;
     }
 
     function onState(g) {
+      syncPause(g);
+      lastGame = g;
+      document.body.classList.add("joined");
+      document.getElementById("err").textContent = "";
       myId = g.yourPlayerId;
+
+      // Новый вопрос — запускаем отсчёт заново. Повторные состояния того же
+      // вопроса (кто-то ответил неверно) задержку не перезапускают.
+      const key = questionKey(g);
+      if (key !== qKey) {
+        qKey = key;
+        // На табло сначала секунду виден выбранный вопрос, потом его закрывает
+        // стая мышей — отсчёт идёт после них.
+        const pickMs = typeof PICK_MS === "number" ? PICK_MS : 0; // нет — старый ws.js из кэша
+        readyAt = key ? Date.now() + pickMs + noirSwarmMs() + BUZZ_DELAY_MS : 0;
+        bidAmount = 0;
+      } else if ((prevState === "casino_offer" || prevState === "pull_offer") && g.state === "question_shown") {
+        // От казино отказались — вопрос только сейчас появился на табло.
+        readyAt = Date.now() + BUZZ_DELAY_MS;
+      }
+      if (prevState === "question_shown" && g.state === "answering" && g.answeringPlayerId !== myId) {
+        lateUntil = Date.now() + LATE_BUZZ_MS;
+      } else if (g.state !== "answering") {
+        lateUntil = 0;
+      }
+      prevState = g.state;
+      updateBuzz();
+    }
+
+    function updateBuzz() {
+      const g = lastGame;
       const me = g.players.find(p => p.id === myId);
-      document.getElementById("score").textContent = me ? `${me.name}: ${me.score}` : "";
+      document.getElementById("score").innerHTML = me ? `${escapeHtml(me.name)}: ${me.score}${streakHtml(me, "me")}` : "";
+      if (me) {
+        document.getElementById("myAvatar").innerHTML = avatarHtml(me);
+        // Страница и кнопка «Ответить» — в подписном цвете игрока.
+        document.body.className = document.body.className.replace(/\bacc-\d\b/g, "").trim();
+        document.body.classList.add(`acc-${playerColor(me)}`);
+      }
 
       const btn = document.getElementById("buzz");
-      const lockedOut = me && me.lockedOut;
-      const canBuzz = g.state === "question_shown" && !lockedOut;
-      btn.disabled = !canBuzz;
+      const late = g.state === "answering" && Date.now() < lateUntil && me && !me.lateBuzz && !me.lockedOut;
+      const allowed = (g.state === "question_shown" && !(me && me.lockedOut)) || late;
+      const wait = readyAt - Date.now();
+
+      clearTimeout(readyTimer);
+      if (late) readyTimer = setTimeout(updateBuzz, lateUntil - Date.now());
+      // Таймер пересчитывает все блокировки задержкой (не только кнопку
+      // «Ответить», но и казино, крутку, торги, вопрос для всех), поэтому
+      // заводим его при любом состоянии, а не только когда вопрос открыт.
+      if (wait > 0) readyTimer = setTimeout(updateBuzz, wait);
+      if (allowed && wait > 0) {
+        btn.disabled = true;
+        if (!btn.classList.contains("arming")) {
+          btn.style.setProperty("--arm-ms", wait + "ms");
+          btn.classList.add("arming");
+        }
+      } else {
+        btn.classList.remove("arming");
+        btn.disabled = !allowed;
+      }
       btn.classList.toggle("answering", g.answeringPlayerId === myId);
+      const inCasino = g.state === "casino_offer" || g.state === "casino";
+      const inPull = g.state === "pull_offer" || g.state === "pull";
+      const inAll = g.state === "all_writing" || g.state === "all_reveal";
+      btn.style.display = g.state === "bidding" || g.state === "secret_picking" || inCasino || inPull || inAll ? "none" : "";
+      updateAll(g, inAll);
+      updateCasino(g, inCasino);
+      updatePull(g, inPull);
+
+      updateBidBox(g, me);
+      updateWaitMsg(g, me);
     }
+
+    // ---------- Казино: автомат на телефоне, кнопки — у того, кому оно выпало ----------
+
+    let casino = null, casinoKey = null;
+    function updateCasino(g, inCasino) {
+      const box = document.getElementById("casinoBox");
+      if (!inCasino) { casino = null; casinoKey = null; box.innerHTML = ""; return; }
+      const key = questionKey(g);
+      if (!casino || casinoKey !== key) {
+        casinoKey = key;
+        casino = new CasinoMachine(box, "player", {
+          onSpin: () => ws.casinoSpin(),
+          onDecide: (yes) => (yes ? ws.casinoAccept() : ws.casinoDecline()),
+        });
+      }
+      casino.update(g, readyAt);
+    }
+
+    // ---------- Вопрос для всех: каждый пишет ответ с телефона ----------
+
+    // Блок строится один раз на вопрос — иначе каждое обновление игры
+    // стирало бы недописанный текст и сбивало клавиатуру.
+    let allKey = null, allEditing = false;
+    function updateAll(g, inAll) {
+      const box = document.getElementById("allBox");
+      const mine = inAll && g.all && g.all.answers.find(a => a.playerId === myId);
+      if (!mine) { allKey = null; box.innerHTML = ""; return; }
+      const key = questionKey(g);
+      if (allKey !== key) {
+        allKey = key; allEditing = false;
+        box.innerHTML = `<div class="all-title">Вопрос для всех — напиши свой ответ</div>
+          <form class="all-form" onsubmit="event.preventDefault(); sendAllAnswer();">
+            <input id="allInput" maxlength="${g.all.maxLen}" placeholder="Твой ответ" autocomplete="off" enterkeyhint="send">
+            <button type="submit">Отправить</button>
+          </form>
+          <div class="all-status"></div>`;
+      }
+      const form = box.querySelector(".all-form"), status = box.querySelector(".all-status");
+      const writing = g.state === "all_writing";
+      form.hidden = !writing || (mine.submitted && !allEditing);
+      // Пока на табло ещё летит стая мышей, отправку блокируем — иначе
+      // игрок успевает ответить раньше, чем вопрос появился на экране.
+      const notReady = Date.now() < readyAt;
+      form.querySelector("input").disabled = notReady;
+      form.querySelector("button").disabled = notReady;
+      if (writing && !mine.submitted) status.innerHTML = "";
+      else if (writing) status.innerHTML = `<div class="all-sent">Отправлено: «${escapeHtml(mine.text)}»</div>
+        ${allEditing ? "" : `<button class="ghost" onclick="allEditing = true; updateBuzz(); const i = document.getElementById('allInput'); i.value = lastGame.all.answers.find(a => a.playerId === myId).text; i.focus();">Изменить</button>`}
+        <div class="all-wait">Ждём остальных…</div>`;
+      else status.innerHTML = `<div class="all-sent">${mine.submitted ? `Твой ответ: «${escapeHtml(mine.text)}»` : "Ты не успел ответить"}</div>
+        <div class="all-wait">${mine.judged ? (mine.correct ? "✓ Верно!" : "✗ Мимо") : mine.shown ? "Ведущий решает…" : "Ведущий открывает ответы…"}</div>`;
+    }
+    function sendAllAnswer() {
+      if (Date.now() < readyAt) return;
+      const text = document.getElementById("allInput").value.trim();
+      if (!text) return;
+      allEditing = false;
+      ws.allAnswer(text);
+    }
+
+    // ---------- Крутка: карточки на телефоне, свайп — у того, кому она выпала ----------
+
+    let pull = null, pullKey = null;
+    function updatePull(g, inPull) {
+      const box = document.getElementById("pullBox");
+      if (!inPull) { pull = null; pullKey = null; box.innerHTML = ""; return; }
+      const key = questionKey(g);
+      if (!pull || pullKey !== key) {
+        pullKey = key;
+        pull = new PullDeck(box, "player", {
+          onSwipe: (take) => ws.pullSwipe(take),
+          onDecide: (yes) => (yes ? ws.pullAccept() : ws.pullDecline()),
+        });
+      }
+      pull.update(g, readyAt);
+    }
+
+    // ---------- Торги (вопрос-аукцион) ----------
+
+    function updateBidBox(g, me) {
+      const box = document.getElementById("bidBox");
+      const bidding = g.state === "bidding" && g.bidding;
+      const mine = bidding && g.bidding.bidders.find(x => x.playerId === myId);
+      const canAct = bidding && mine && mine.eligible && !mine.passed;
+      box.classList.toggle("shown", !!canAct);
+      if (!canAct) { box.innerHTML = ""; return; }
+      // Ставка сделана — одна на игрока, вслепую: ждём остальных.
+      if (mine.bid) {
+        box.innerHTML = `<div class="bid-amount">Твоя ставка: ${mine.amount}</div>
+          <div class="bid-note">Ставки вслепую — ждём остальных…</div>`;
+        return;
+      }
+      const min = g.bidding.minBid, max = me.score;
+      const current = Math.min(Math.max(bidAmount || min, min), max);
+      // Пока на табло ещё летит стая мышей, слайдер и кнопки блокируем —
+      // иначе игрок делает ставку раньше, чем вопрос появился на экране.
+      const notReady = Date.now() < readyAt;
+      box.innerHTML = `
+        <div class="bid-note">Одна ставка вслепую: у кого больше — тот отвечает и рискует ею</div>
+        <div class="bid-amount">${current}</div>
+        <input type="range" min="${min}" max="${max}" step="${min >= 100 ? 50 : 10}" value="${current}"${notReady ? " disabled" : ""}
+          oninput="bidAmount = Number(this.value); document.querySelector('.bid-box .bid-amount').textContent = this.value;
+            document.getElementById('bidGo').textContent = 'Поставить ' + this.value;">
+        <div class="bid-buttons">
+          <button id="bidGo"${notReady ? " disabled" : ""} onclick="ws.bid(Math.min(Math.max(bidAmount || ${min}, ${min}), ${max}))">Поставить ${current}</button>
+          <button class="ghost"${notReady ? " disabled" : ""} onclick="ws.passBid()">Пас</button>
+        </div>`;
+    }
+
+    // ---------- Ожидание (секрет-вопрос, чужой аукцион) ----------
+
+    function updateWaitMsg(g, me) {
+      const el = document.getElementById("waitMsg");
+      let text = "";
+      if (g.state === "secret_picking") {
+        text = "Ведущий выбирает, кому отдать секрет…";
+      } else if (g.state === "bidding" && g.bidding) {
+        const mine = g.bidding.bidders.find(x => x.playerId === myId);
+        if (!mine || !mine.eligible) text = "Не хватает очков на этот вопрос — ждём итог торгов…";
+        else if (mine.passed) text = "Ты пасанул — ждём остальных…";
+      }
+      el.classList.toggle("shown", !!text);
+      el.textContent = text;
+    }
+
+    // ---------- Аватарка ----------
+
+    function renderJoinAvatar() {
+      const name = document.getElementById("name").value.trim() || "?";
+      document.getElementById("joinAvatar").innerHTML = avatarHtml({ name, avatar: myAvatar });
+    }
+
+    // Обрезаем фото по центру в квадрат и ужимаем до AVATAR_SIZE — на сервер
+    // уходят десятки килобайт вместо мегабайт с камеры телефона.
+    function squareJpeg(file) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          const side = Math.min(img.naturalWidth, img.naturalHeight);
+          const canvas = document.createElement("canvas");
+          canvas.width = canvas.height = AVATAR_SIZE;
+          canvas.getContext("2d").drawImage(img,
+            (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side,
+            0, 0, AVATAR_SIZE, AVATAR_SIZE);
+          URL.revokeObjectURL(url);
+          canvas.toBlob(b => b ? resolve(b) : reject(new Error("не удалось обработать фото")), "image/jpeg", 0.85);
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("не удалось открыть фото")); };
+        img.src = url;
+      });
+    }
+
+    async function uploadAvatar(file) {
+      document.getElementById("err").textContent = "Загружаем аватарку…";
+      try {
+        const blob = await squareJpeg(file);
+        const res = await fetch("/avatar", { method: "POST", body: blob, headers: { "Content-Type": "image/jpeg" } });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(body.error || "не удалось загрузить аватарку");
+        // Если уже в игре — сервер сам разошлёт новое состояние с аватаркой.
+        myAvatar = body.url;
+        renderJoinAvatar();
+        document.getElementById("err").textContent = "";
+      } catch (e) {
+        document.getElementById("err").textContent = e.message;
+      }
+    }
+
+    const fileInput = document.getElementById("avatarFile");
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files[0]) uploadAvatar(fileInput.files[0]);
+      fileInput.value = "";
+    });
+    document.querySelector(".avatar-pick").addEventListener("click", () => fileInput.click());
+    document.getElementById("myAvatar").addEventListener("click", () => fileInput.click());
+    document.getElementById("name").addEventListener("input", renderJoinAvatar);
+
+    document.getElementById("name").addEventListener("keydown", e => { if (e.key === "Enter") joinGame(); });
+
+    renderJoinAvatar();
+    // После перезагрузки страницы сразу возвращаемся в игру.
+    const saved = savedGame.get("player");
+    if (saved && saved.name) {
+      document.getElementById("name").value = saved.name;
+      renderJoinAvatar();
+      joinGame(saved);
+    }
+
+    // Кнопки эмоций: нажатие показывает эмодзи вместо аватарки у всех.
+    const EMOTE_COOLDOWN_MS = 1200; // domain.EmoteCooldown
+    const emoteBar = document.getElementById("emotes");
+    // Эмодзи, а за ними — реакции, которые загрузил ведущий.
+    function renderEmoteBar() {
+      emoteBar.innerHTML = EMOTES.map(e => `<button type="button" data-emote="${e}" aria-label="Показать ${e}">${e}</button>`).join("") +
+        REACTIONS.map(r => `<button type="button" data-emote="r:${r.id}" aria-label="Показать реакцию">${emoteContent("r:" + r.id)}</button>`).join("");
+    }
+    renderEmoteBar();
+    document.addEventListener("reactions", () => {
+      renderEmoteBar();
+      if (lastGame) updateBuzz(); // реакцию могли удалить — перерисовать аватарку
+    });
+    emoteBar.addEventListener("click", (ev) => {
+      const btn = ev.target.closest("button");
+      if (!btn || !ws || emoteBar.classList.contains("cooldown")) return;
+      ws.emote(btn.dataset.emote);
+      emoteBar.classList.add("cooldown");
+      setTimeout(() => emoteBar.classList.remove("cooldown"), EMOTE_COOLDOWN_MS);
+    });
   </script>
 </body>
 </html>
